@@ -278,9 +278,14 @@ def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -
         table_name="TablaMCP",
         output_path=str(salida),
     )
-    assert "error:" not in res_raw.lower()
-    assert "total_filas_datos: 2" in res_raw
-    assert "total_columnas: 2" in res_raw
+    datos = json.loads(res_raw)
+    assert "error" not in datos
+    assert datos["exito"] is True
+    assert datos["hoja"] == "Finanzas"
+    assert datos["celda_inicio"] == "A10"
+    assert datos["total_filas_inyectadas"] == 2
+    assert datos["total_encabezados"] == 2
+    assert Path(datos["archivo_salida"]) == salida
     assert salida.exists()
 
 
@@ -293,7 +298,12 @@ def test_mcp_surgical_search_replace_excel(libro_temporal: Path, tmp_path: Path)
         replace_text="Facturado",
         output_path=str(salida),
     )
-    assert "error:" not in res_raw.lower()
-    assert "total_reemplazos: 2" in res_raw
+    datos = json.loads(res_raw)
+    assert "error" not in datos
+    assert datos["exito"] is True
+    assert datos["total_reemplazos"] == 2
+    assert len(datos["detalles"]) == 2
+    assert all(d["antes"] == "Pagado" and d["despues"] == "Facturado" for d in datos["detalles"])
+    assert Path(datos["archivo_salida"]) == salida
     assert salida.exists()
 

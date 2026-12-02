@@ -5,10 +5,13 @@ Valida la ejecución real de las tools registradas en FastMCP.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
-import shutil
+import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -74,10 +77,70 @@ def test_e2e_list_apa_templates() -> None:
     assert "reference" in res
 
 
+def _parsear_toon_xpath(texto: str) -> dict[str, Any]:
+    """Parsea la respuesta TOON de run_xpath a un diccionario estructurado."""
+    datos: dict[str, Any] = {}
+    lineas = [linea for linea in texto.splitlines() if linea.strip()]
+    idx = 0
+    while idx < len(lineas):
+        linea = lineas[idx]
+        m_tabla = re.match(r"^(\w+)\[(\d+)\]\{([^}]+)\}:$", linea)
+        if m_tabla:
+            clave, total_str, cols_str = m_tabla.groups()
+            columnas = [c.strip() for c in cols_str.split(",")]
+            filas: list[dict[str, str]] = []
+            idx += 1
+            while idx < len(lineas) and lineas[idx].startswith("  "):
+                fila_cruda = lineas[idx].strip()
+                valores = next(csv.reader(io.StringIO(fila_cruda)))
+                filas.append(dict(zip(columnas, valores, strict=False)))
+                idx += 1
+            datos[clave] = filas
+            datos[f"_{clave}_esperados"] = int(total_str)
+            continue
+
+        m_lista = re.match(r"^(\w+)\[(\d+)\]:$", linea)
+        if m_lista:
+            clave, total_str = m_lista.groups()
+            elementos: list[dict[str, str]] = []
+            actual: dict[str, str] | None = None
+            idx += 1
+            while idx < len(lineas) and lineas[idx].startswith("  "):
+                contenido = lineas[idx].strip()
+                if contenido.startswith("- "):
+                    if actual is not None:
+                        elementos.append(actual)
+                    actual = {}
+                    contenido = contenido[2:]
+                if ":" in contenido and actual is not None:
+                    k, v = contenido.split(":", 1)
+                    actual[k.strip()] = v.strip().strip('"')
+                idx += 1
+            if actual is not None:
+                elementos.append(actual)
+            datos[clave] = elementos
+            datos[f"_{clave}_esperados"] = int(total_str)
+            continue
+
+        if ":" in linea:
+            clave, valor_raw = linea.split(":", 1)
+            valor = valor_raw.strip().strip('"')
+            datos[clave.strip()] = int(valor) if valor.isdigit() else valor
+        idx += 1
+    return datos
+
+
 def test_e2e_run_xpath(docx_mcp: Path) -> None:
     res = run_xpath(str(docx_mcp), "//w:body//w:p")
-    assert "error:" not in res.lower()
-    assert "nodos" in res.lower() or "encontrados" in res.lower() or "coincidencias" in res.lower() or "tag:" in res.lower()
+    datos = _parsear_toon_xpath(res)
+    assert "error" not in datos
+    assert datos["xpath"] == "//w:body//w:p"
+    assert isinstance(datos["total_found"], int) and datos["total_found"] >= 1
+    assert datos["shown"] == datos["total_found"]
+    resultados = datos["results"]
+    assert isinstance(resultados, list)
+    assert len(resultados) == datos["shown"]
+    assert all("tag" in nodo and "text" in nodo and "attrs" in nodo for nodo in resultados)
 
 
 def test_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None:
@@ -179,8 +242,14 @@ def test_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None
         table_name="MetricasRendimiento",
         output_path=str(salida),
     )
-    assert "error:" not in res.lower()
-    assert "total_filas_datos: 2" in res
+    datos = json.loads(res)
+    assert "error" not in datos
+    assert datos["exito"] is True
+    assert datos["hoja"] == "Datos"
+    assert datos["celda_inicio"] == "A5"
+    assert datos["total_encabezados"] == 2
+    assert datos["total_filas_inyectadas"] == 2
+    assert Path(datos["archivo_salida"]) == salida
     assert salida.exists()
 
 
@@ -192,8 +261,14 @@ def test_e2e_surgical_search_replace_excel(xlsx_mcp: Path, tmp_path: Path) -> No
         replace_text="Omega",
         output_path=str(salida),
     )
-    assert "error:" not in res.lower()
-    assert "total_reemplazos: 1" in res
+    datos = json.loads(res)
+    assert "error" not in datos
+    assert datos["exito"] is True
+    assert datos["total_reemplazos"] == 1
+    assert len(datos["detalles"]) == 1
+    assert datos["detalles"][0]["antes"] == "Alfa"
+    assert datos["detalles"][0]["despues"] == "Omega"
+    assert Path(datos["archivo_salida"]) == salida
     assert salida.exists()
 
 
