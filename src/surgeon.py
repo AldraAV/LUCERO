@@ -383,22 +383,18 @@ class DocxSurgeon:
         texto_ancla: str,
         segmentos: list[str],
         posicion: str = "despues",
+        aparicion: int = 1,
     ) -> dict[str, Any]:
         """
         Inserta un nuevo párrafo clonando el pPr del párrafo ancla y
         creando runs que heredan el formato de los runs originales.
+        `aparicion` selecciona la n-ésima coincidencia del ancla (1-based).
         """
         body = self.tree.find(qn("w", "body"))
         if body is None:
             return {"success": False, "error": "No se encontró <w:body>"}
 
-        anchor_para = None
-        for p in body.findall(f".//{qn('w', 'p')}"):
-            p_text = "".join((t.text or "") for t in p.iter(qn("w", "t")))
-            if texto_ancla in p_text:
-                anchor_para = p
-                break
-
+        anchor_para = self._ubicar_parrafo(texto_ancla, ocurrencia=aparicion)
         if anchor_para is None:
             return {"success": False, "error": f"Ancla {texto_ancla!r} no encontrada"}
 
@@ -430,7 +426,7 @@ class DocxSurgeon:
             anchor_para.addprevious(nuevo_p)
 
         self._dirty = True
-        return {"success": True, "paragraph": nuevo_p}
+        return {"success": True, "insertado": True, "segmentos": len(segmentos)}
 
     # ── Lotes Atómicos de Operaciones ─────────────────────────────────────────
 
@@ -506,6 +502,1253 @@ class DocxSurgeon:
                 }
 
         return {"exito": True, "operaciones_aplicadas": len(operaciones)}
+
+    # ── Gestión de Bloques (mover / eliminar) y Tablas APA ────────────────────
+
+    @staticmethod
+    def _texto_de_nodo(nodo: Any) -> str:
+        return "".join((t.text or "") for t in nodo.iter(qn("w", "t")))
+
+    def _ubicar_parrafo(
+        self,
+        texto: str,
+        desde_nodo: Any | None = None,
+        ocurrencia: int = 1,
+    ) -> Any | None:
+        """Devuelve el n-ésimo <w:p> cuyo texto contiene `texto`."""
+        body = self.tree.find(qn("w", "body"))
+        if body is None or not texto:
+            return None
+        hijos = list(body)
+        inicio = 0
+        if desde_nodo is not None and desde_nodo in hijos:
+            inicio = hijos.index(desde_nodo)
+        encontrados = 0
+        for el in hijos[inicio:]:
+            if el.tag == qn("w", "p") and texto in self._texto_de_nodo(el):
+                encontrados += 1
+                if encontrados >= max(1, ocurrencia):
+                    return el
+        return None
+
+    def gestionar_bloques(self, operaciones: list[dict[str, Any]]) -> dict[str, Any]:
+        """
+        Mueve o elimina bloques contiguos de párrafos identificados por su texto.
+        Operaciones atómicas: si una falla, se revierte todo el lote.
+        """
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return {"exito": False, "error": "No se encontró <w:body>"}
+
+        arbol_respaldo = copy.deepcopy(self._tree)
+        rels_respaldo = copy.deepcopy(self._rels_tree)
+        dirty_respaldo = self._dirty
+        escrituras_respaldo = dict(self.pending_writes)
+
+        def _revertir(idx: int, mensaje: str) -> dict[str, Any]:
+            self._tree = arbol_respaldo
+            self._rels_tree = rels_respaldo
+            self._dirty = dirty_respaldo
+            self.pending_writes = escrituras_respaldo
+            return {"exito": False, "fallo_en": idx + 1, "error": mensaje}
+
+        aplicadas = 0
+        for idx, op in enumerate(operaciones):
+            tipo = (op.get("tipo") or "").lower()
+            desde = op.get("desde", "")
+            hasta = op.get("hasta") or desde
+            ocurrencia = int(op.get("ocurrencia", 1))
+
+            if tipo == "eliminar_vacios":
+                hijos = list(body)
+                if desde:
+                    p_ini = self._ubicar_parrafo(desde, ocurrencia=ocurrencia)
+                    if p_ini is None:
+                        return _revertir(idx, f"No se encontró el párrafo inicial: {desde!r}")
+                    i = hijos.index(p_ini)
+                    if hasta:
+                        p_fin = self._ubicar_parrafo(hasta, desde_nodo=p_ini)
+                        if p_fin is None:
+                            return _revertir(idx, f"No se encontró el párrafo final: {hasta!r}")
+                        j = hijos.index(p_fin)
+                    else:
+                        j = len(hijos) - 1
+                else:
+                    i, j = -1, len(hijos)
+                if j < i:
+                    i, j = j, i
+                eliminados = 0
+                for el in hijos[i + 1:j]:
+                    if el.tag != qn("w", "p"):
+                        continue
+                    if self._texto_de_nodo(el).strip():
+                        continue
+                    if el.find(f".//{qn('w', 'drawing')}") is not None:
+                        continue
+                    if el.find(f".//{qn('w', 'pict')}") is not None:
+                        continue
+                    if el.find(f".//{qn('w', 'br')}") is not None:
+                        continue
+                    if el.find(f".//{qn('w', 'sectPr')}") is not None:
+                        continue
+                    if el.find(f".//{qn('w', 'bookmarkStart')}") is not None:
+                        continue
+                    body.remove(el)
+                    eliminados += 1
+                aplicadas += 1
+                continue
+
+            if not desde:
+                return _revertir(idx, "El campo 'desde' es obligatorio.")
+
+            p_ini = self._ubicar_parrafo(desde, ocurrencia=ocurrencia)
+            if p_ini is None:
+                return _revertir(idx, f"No se encontró el párrafo inicial: {desde!r}")
+            p_fin = self._ubicar_parrafo(hasta, desde_nodo=p_ini)
+            if p_fin is None:
+                return _revertir(idx, f"No se encontró el párrafo final: {hasta!r}")
+
+            hijos = list(body)
+            i, j = hijos.index(p_ini), hijos.index(p_fin)
+            if j < i:
+                i, j = j, i
+            nodos = hijos[i:j + 1]
+            if any(el.tag == qn("w", "sectPr") for el in nodos):
+                return _revertir(idx, "El rango incluye el sectPr final; operación cancelada.")
+
+            if tipo == "eliminar":
+                for el in nodos:
+                    body.remove(el)
+                aplicadas += 1
+            elif tipo == "mover":
+                ancla_texto = op.get("ancla", "")
+                posicion = (op.get("posicion") or "antes").lower()
+                ancla = self._ubicar_parrafo(ancla_texto)
+                if ancla is None:
+                    return _revertir(idx, f"No se encontró el ancla de destino: {ancla_texto!r}")
+                if ancla in nodos:
+                    return _revertir(idx, "El ancla de destino está dentro del bloque que se mueve.")
+                for el in nodos:
+                    body.remove(el)
+                if posicion in ("antes", "before"):
+                    for el in nodos:
+                        ancla.addprevious(el)
+                else:
+                    for el in reversed(nodos):
+                        ancla.addnext(el)
+                aplicadas += 1
+            else:
+                return _revertir(idx, f"Tipo de operación desconocido: {tipo!r}")
+
+        self._dirty = True
+        return {"exito": True, "operaciones_aplicadas": aplicadas}
+
+    def insertar_tabla_apa(
+        self,
+        anchor_text: str,
+        headers: list[str],
+        rows: list[list[str]],
+        position: str = "after",
+        caption: str | None = None,
+        note: str | None = None,
+        font_size: int = 9,
+    ) -> dict[str, Any]:
+        """Inserta una tabla APA 7 (tres líneas horizontales, sin mallas) tras el ancla."""
+        ancla = self._ubicar_parrafo(anchor_text)
+        if ancla is None:
+            return {"success": False, "error": f"Ancla {anchor_text!r} no encontrada"}
+
+        ncols = len(headers)
+        if ncols == 0:
+            return {"success": False, "error": "La tabla requiere al menos una columna."}
+        for fila in rows:
+            if len(fila) != ncols:
+                return {"success": False, "error": "Todas las filas deben tener el mismo número de columnas."}
+
+        total_tw = 9360
+        col_tw = int(total_tw / ncols)
+        xml_space = "{http://www.w3.org/XML/1998/namespace}space"
+
+        def _texto_run(r, texto: str, negrita: bool, cursiva: bool, size_pt: int) -> None:
+            rPr = etree.SubElement(r, qn("w", "rPr"))
+            rFonts = etree.SubElement(rPr, qn("w", "rFonts"))
+            for atributo in ("ascii", "hAnsi", "cs"):
+                rFonts.set(qn("w", atributo), "Times New Roman")
+            if negrita:
+                etree.SubElement(rPr, qn("w", "b"))
+            if cursiva:
+                etree.SubElement(rPr, qn("w", "i"))
+            sz = etree.SubElement(rPr, qn("w", "sz"))
+            sz.set(qn("w", "val"), str(size_pt * 2))
+            szCs = etree.SubElement(rPr, qn("w", "szCs"))
+            szCs.set(qn("w", "val"), str(size_pt * 2))
+            t = etree.SubElement(r, qn("w", "t"))
+            t.text = texto
+            t.set(xml_space, "preserve")
+
+        def _parrafo(texto: str, negrita: bool = False, cursiva: bool = False,
+                     size_pt: int = 11, despues: int = 0) -> Any:
+            p = etree.Element(qn("w", "p"))
+            pPr = etree.SubElement(p, qn("w", "pPr"))
+            sp = etree.SubElement(pPr, qn("w", "spacing"))
+            sp.set(qn("w", "before"), "0")
+            sp.set(qn("w", "after"), str(despues))
+            sp.set(qn("w", "line"), "240")
+            sp.set(qn("w", "lineRule"), "auto")
+            r = etree.SubElement(p, qn("w", "r"))
+            _texto_run(r, texto, negrita, cursiva, size_pt)
+            return p
+
+        def _celda(texto: str, negrita: bool = False, centro: bool = False) -> Any:
+            tc = etree.Element(qn("w", "tc"))
+            tcPr = etree.SubElement(tc, qn("w", "tcPr"))
+            tcW = etree.SubElement(tcPr, qn("w", "tcW"))
+            tcW.set(qn("w", "w"), str(col_tw))
+            tcW.set(qn("w", "type"), "dxa")
+            p = etree.SubElement(tc, qn("w", "p"))
+            pPr = etree.SubElement(p, qn("w", "pPr"))
+            sp = etree.SubElement(pPr, qn("w", "spacing"))
+            sp.set(qn("w", "before"), "0")
+            sp.set(qn("w", "after"), "0")
+            sp.set(qn("w", "line"), "240")
+            sp.set(qn("w", "lineRule"), "auto")
+            if centro:
+                jc = etree.SubElement(pPr, qn("w", "jc"))
+                jc.set(qn("w", "val"), "center")
+            r = etree.SubElement(p, qn("w", "r"))
+            _texto_run(r, str(texto), negrita, False, font_size)
+            return tc
+
+        tbl = etree.Element(qn("w", "tbl"))
+        tblPr = etree.SubElement(tbl, qn("w", "tblPr"))
+        tblW = etree.SubElement(tblPr, qn("w", "tblW"))
+        tblW.set(qn("w", "w"), "0")
+        tblW.set(qn("w", "type"), "auto")
+        jc = etree.SubElement(tblPr, qn("w", "jc"))
+        jc.set(qn("w", "val"), "center")
+        borders = etree.SubElement(tblPr, qn("w", "tblBorders"))
+        for lado, valor in (("top", "single"), ("bottom", "single"), ("insideH", "single"),
+                            ("left", "nil"), ("right", "nil"), ("insideV", "nil")):
+            b = etree.SubElement(borders, qn("w", lado))
+            b.set(qn("w", "val"), valor)
+            if valor != "nil":
+                b.set(qn("w", "sz"), "6")
+                b.set(qn("w", "space"), "0")
+                b.set(qn("w", "color"), "000000")
+        layout = etree.SubElement(tblPr, qn("w", "tblLayout"))
+        layout.set(qn("w", "type"), "fixed")
+        grid = etree.SubElement(tbl, qn("w", "tblGrid"))
+        for _ in range(ncols):
+            gc = etree.SubElement(grid, qn("w", "gridCol"))
+            gc.set(qn("w", "w"), str(col_tw))
+
+        tr = etree.SubElement(tbl, qn("w", "tr"))
+        trPr = etree.SubElement(tr, qn("w", "trPr"))
+        etree.SubElement(trPr, qn("w", "tblHeader"))
+        for encabezado in headers:
+            tr.append(_celda(encabezado, negrita=True, centro=True))
+        for fila in rows:
+            tr = etree.SubElement(tbl, qn("w", "tr"))
+            for valor in fila:
+                tr.append(_celda(valor))
+
+        elementos: list[Any] = []
+        if caption:
+            elementos.append(_parrafo(caption, negrita=True, size_pt=11))
+        elementos.append(tbl)
+        if note:
+            elementos.append(_parrafo(note, cursiva=True, size_pt=9, despues=120))
+
+        if position.lower() in ("antes", "before"):
+            for el in reversed(elementos):
+                ancla.addprevious(el)
+        else:
+            for el in reversed(elementos):
+                ancla.addnext(el)
+
+        self._dirty = True
+        return {"success": True, "tabla_insertada": True, "filas": len(rows) + 1,
+                "columnas": ncols, "ancla": anchor_text}
+
+    # ── Inserción de Bloques Estructurados ────────────────────────────────────
+
+    # ── Gestión de Tablas Existentes ──────────────────────────────────────────
+
+    def _tablas_cuerpo(self) -> list[Any]:
+        """Devuelve las tablas del cuerpo en orden, excluyendo tablas anidadas."""
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return []
+        tablas: list[Any] = []
+        for tbl in body.iter(qn("w", "tbl")):
+            padre = tbl.getparent()
+            anidada = False
+            while padre is not None and padre is not body:
+                if padre.tag == qn("w", "tbl"):
+                    anidada = True
+                    break
+                padre = padre.getparent()
+            if not anidada:
+                tablas.append(tbl)
+        return tablas
+
+    def _siguiente_tabla(self, nodo: Any) -> Any | None:
+        """Busca la siguiente tabla hermana, saltando párrafos vacíos."""
+        actual = nodo.getnext()
+        while actual is not None:
+            if actual.tag == qn("w", "tbl"):
+                return actual
+            if actual.tag == qn("w", "sdt"):
+                content = actual.find(qn("w", "sdtContent"))
+                if content is not None:
+                    tabla = content.find(qn("w", "tbl"))
+                    if tabla is not None:
+                        return tabla
+            if actual.tag == qn("w", "p") and self._texto_de_nodo(actual).strip():
+                break
+            actual = actual.getnext()
+        return None
+
+    def _localizar_tabla(self, op: dict[str, Any]) -> tuple[Any, int]:
+        tablas = self._tablas_cuerpo()
+        if not tablas:
+            raise ValueError("El documento no contiene tablas.")
+        indice = op.get("indice")
+        caption = op.get("caption") or op.get("tabla_caption")
+        ancla = op.get("ancla") or op.get("anchor_text")
+        if indice is not None and str(indice).strip() != "":
+            i = int(indice)
+            if i < 1 or i > len(tablas):
+                raise ValueError(f"Índice de tabla fuera de rango: {i} (hay {len(tablas)} tablas).")
+            return tablas[i - 1], i - 1
+        if caption:
+            parrafo = self._ubicar_parrafo(str(caption))
+            if parrafo is None:
+                raise ValueError(f"No se encontró el párrafo de caption: {caption!r}")
+            tabla = self._siguiente_tabla(parrafo)
+            if tabla is None:
+                raise ValueError(f"No se encontró una tabla después del caption: {caption!r}")
+            for i, candidata in enumerate(tablas):
+                if candidata is tabla:
+                    return tabla, i
+            raise ValueError("La tabla encontrada no pertenece al cuerpo del documento.")
+        if ancla:
+            parrafo = self._ubicar_parrafo(str(ancla))
+            if parrafo is None:
+                raise ValueError(f"No se encontró el párrafo ancla: {ancla!r}")
+            tabla = self._siguiente_tabla(parrafo)
+            if tabla is None:
+                raise ValueError(f"No se encontró una tabla después del ancla: {ancla!r}")
+            for i, candidata in enumerate(tablas):
+                if candidata is tabla:
+                    return tabla, i
+            raise ValueError("La tabla encontrada no pertenece al cuerpo del documento.")
+        if len(tablas) == 1:
+            return tablas[0], 0
+        raise ValueError("Indica 'indice', 'caption' o 'ancla' para localizar la tabla.")
+
+    def _parrafo_adyacente(self, tabla: Any, antes: bool = True) -> str:
+        actual = tabla.getprevious() if antes else tabla.getnext()
+        while actual is not None:
+            if actual.tag == qn("w", "p"):
+                texto = self._texto_de_nodo(actual).strip()
+                if texto:
+                    return texto
+            actual = actual.getprevious() if antes else actual.getnext()
+        return ""
+
+    def _info_tabla(self, tabla: Any, indice: int) -> dict[str, Any]:
+        filas = tabla.findall(qn("w", "tr"))
+        columnas = max((len(fila.findall(qn("w", "tc"))) for fila in filas), default=0)
+        encabezados: list[str] = []
+        if filas:
+            encabezados = [self._texto_de_nodo(tc).strip() for tc in filas[0].findall(qn("w", "tc"))]
+        return {
+            "indice": indice + 1,
+            "filas": len(filas),
+            "columnas": columnas,
+            "encabezados": encabezados,
+            "caption": self._parrafo_adyacente(tabla, antes=True),
+            "nota": self._parrafo_adyacente(tabla, antes=False),
+        }
+
+    @staticmethod
+    def _tiene_combinadas(tabla: Any) -> bool:
+        return (tabla.find(f".//{qn('w', 'gridSpan')}") is not None
+                or tabla.find(f".//{qn('w', 'vMerge')}") is not None)
+
+    @staticmethod
+    def _set_texto_celda(tc: Any, texto: Any, negrita: bool | None = None,
+                         cursiva: bool | None = None, alineacion: str | None = None) -> None:
+        """Reemplaza el texto de una celda conservando tcPr, pPr y rPr."""
+        texto = "" if texto is None else str(texto)
+        parrafos = tc.findall(qn("w", "p"))
+        if not parrafos:
+            p = etree.SubElement(tc, qn("w", "p"))
+            parrafos = [p]
+        p = parrafos[0]
+        for extra in parrafos[1:]:
+            tc.remove(extra)
+        ppr = p.find(qn("w", "pPr"))
+        rpr_plantilla = None
+        for run in p.findall(qn("w", "r")):
+            rpr = run.find(qn("w", "rPr"))
+            if rpr is not None:
+                rpr_plantilla = copy.deepcopy(rpr)
+                break
+        for hijo in list(p):
+            if hijo is not ppr:
+                p.remove(hijo)
+        if ppr is None:
+            ppr = etree.Element(qn("w", "pPr"))
+            p.insert(0, ppr)
+        elif p.index(ppr) != 0:
+            p.remove(ppr)
+            p.insert(0, ppr)
+        if alineacion:
+            jc = ppr.find(qn("w", "jc"))
+            if jc is None:
+                jc = etree.SubElement(ppr, qn("w", "jc"))
+            jc.set(qn("w", "val"), alineacion)
+        run = etree.SubElement(p, qn("w", "r"))
+        if rpr_plantilla is not None:
+            run.append(rpr_plantilla)
+        else:
+            rpr = etree.SubElement(run, qn("w", "rPr"))
+            rfonts = etree.SubElement(rpr, qn("w", "rFonts"))
+            for atributo in ("ascii", "hAnsi", "cs"):
+                rfonts.set(qn("w", atributo), "Times New Roman")
+            sz = etree.SubElement(rpr, qn("w", "sz"))
+            sz.set(qn("w", "val"), "18")
+            szcs = etree.SubElement(rpr, qn("w", "szCs"))
+            szcs.set(qn("w", "val"), "18")
+        rpr = run.find(qn("w", "rPr"))
+        if negrita is not None:
+            b = rpr.find(qn("w", "b"))
+            if negrita:
+                if b is None:
+                    b = etree.SubElement(rpr, qn("w", "b"))
+                b.attrib.pop(qn("w", "val"), None)
+            elif b is not None:
+                rpr.remove(b)
+        if cursiva is not None:
+            i = rpr.find(qn("w", "i"))
+            if cursiva:
+                if i is None:
+                    i = etree.SubElement(rpr, qn("w", "i"))
+                i.attrib.pop(qn("w", "val"), None)
+            elif i is not None:
+                rpr.remove(i)
+        t = etree.SubElement(run, qn("w", "t"))
+        t.text = texto
+        if texto != texto.strip():
+            t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+
+    @staticmethod
+    def _construir_tabla_apa(headers: list[str], rows: list[list[str]], font_size: int = 9) -> Any:
+        """Construye una tabla APA 7 sin insertarla en el documento."""
+        ncols = len(headers)
+        if ncols == 0:
+            raise ValueError("La tabla requiere al menos una columna.")
+        for fila in rows:
+            if len(fila) != ncols:
+                raise ValueError("Todas las filas deben tener el mismo número de columnas.")
+        total_tw = 9360
+        col_tw = int(total_tw / ncols)
+        xml_space = "{http://www.w3.org/XML/1998/namespace}space"
+
+        def _texto_run(r: Any, texto: str, negrita: bool, cursiva: bool, size_pt: int) -> None:
+            rpr = etree.SubElement(r, qn("w", "rPr"))
+            rfonts = etree.SubElement(rpr, qn("w", "rFonts"))
+            for atributo in ("ascii", "hAnsi", "cs"):
+                rfonts.set(qn("w", atributo), "Times New Roman")
+            if negrita:
+                etree.SubElement(rpr, qn("w", "b"))
+            if cursiva:
+                etree.SubElement(rpr, qn("w", "i"))
+            sz = etree.SubElement(rpr, qn("w", "sz"))
+            sz.set(qn("w", "val"), str(size_pt * 2))
+            szcs = etree.SubElement(rpr, qn("w", "szCs"))
+            szcs.set(qn("w", "val"), str(size_pt * 2))
+            t = etree.SubElement(r, qn("w", "t"))
+            t.text = texto
+            t.set(xml_space, "preserve")
+
+        def _celda(texto: str, negrita: bool = False, centro: bool = False) -> Any:
+            tc = etree.Element(qn("w", "tc"))
+            tcpr = etree.SubElement(tc, qn("w", "tcPr"))
+            tcw = etree.SubElement(tcpr, qn("w", "tcW"))
+            tcw.set(qn("w", "w"), str(col_tw))
+            tcw.set(qn("w", "type"), "dxa")
+            p = etree.SubElement(tc, qn("w", "p"))
+            ppr = etree.SubElement(p, qn("w", "pPr"))
+            sp = etree.SubElement(ppr, qn("w", "spacing"))
+            sp.set(qn("w", "before"), "0")
+            sp.set(qn("w", "after"), "0")
+            sp.set(qn("w", "line"), "240")
+            sp.set(qn("w", "lineRule"), "auto")
+            if centro:
+                jc = etree.SubElement(ppr, qn("w", "jc"))
+                jc.set(qn("w", "val"), "center")
+            r = etree.SubElement(p, qn("w", "r"))
+            _texto_run(r, str(texto), negrita, False, font_size)
+            return tc
+
+        tabla = etree.Element(qn("w", "tbl"))
+        tblpr = etree.SubElement(tabla, qn("w", "tblPr"))
+        tblw = etree.SubElement(tblpr, qn("w", "tblW"))
+        tblw.set(qn("w", "w"), "0")
+        tblw.set(qn("w", "type"), "auto")
+        jc = etree.SubElement(tblpr, qn("w", "jc"))
+        jc.set(qn("w", "val"), "center")
+        borders = etree.SubElement(tblpr, qn("w", "tblBorders"))
+        for lado, valor in (("top", "single"), ("bottom", "single"), ("insideH", "single"),
+                            ("left", "nil"), ("right", "nil"), ("insideV", "nil")):
+            b = etree.SubElement(borders, qn("w", lado))
+            b.set(qn("w", "val"), valor)
+            if valor != "nil":
+                b.set(qn("w", "sz"), "6")
+                b.set(qn("w", "space"), "0")
+                b.set(qn("w", "color"), "000000")
+        layout = etree.SubElement(tblpr, qn("w", "tblLayout"))
+        layout.set(qn("w", "type"), "fixed")
+        grid = etree.SubElement(tabla, qn("w", "tblGrid"))
+        for _ in range(ncols):
+            gc = etree.SubElement(grid, qn("w", "gridCol"))
+            gc.set(qn("w", "w"), str(col_tw))
+        tr = etree.SubElement(tabla, qn("w", "tr"))
+        trpr = etree.SubElement(tr, qn("w", "trPr"))
+        etree.SubElement(trpr, qn("w", "tblHeader"))
+        for encabezado in headers:
+            tr.append(_celda(encabezado, negrita=True, centro=True))
+        for fila in rows:
+            tr = etree.SubElement(tabla, qn("w", "tr"))
+            for valor in fila:
+                tr.append(_celda(valor))
+        return tabla
+
+    @staticmethod
+    def _redistribuir_anchos(tabla: Any) -> None:
+        grid = tabla.find(qn("w", "tblGrid"))
+        if grid is None:
+            return
+        columnas = grid.findall(qn("w", "gridCol"))
+        ncols = len(columnas)
+        if ncols == 0:
+            return
+        ancho = int(9360 / ncols)
+        for gc in columnas:
+            gc.set(qn("w", "w"), str(ancho))
+        for fila in tabla.findall(qn("w", "tr")):
+            for tc in fila.findall(qn("w", "tc")):
+                tcpr = tc.find(qn("w", "tcPr"))
+                if tcpr is None:
+                    continue
+                tcw = tcpr.find(qn("w", "tcW"))
+                if tcw is not None:
+                    tcw.set(qn("w", "w"), str(ancho))
+                    tcw.set(qn("w", "type"), "dxa")
+
+    def gestionar_tablas(self, operaciones: list[dict[str, Any]]) -> dict[str, Any]:
+        """
+        Gestiona tablas existentes de forma atómica.
+        La tabla se localiza por 'indice' (1-based), 'caption' o 'ancla'.
+        Si una operación falla, se revierte todo el lote.
+        """
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return {"exito": False, "error": "No se encontró <w:body>"}
+        arbol_respaldo = copy.deepcopy(self._tree)
+        rels_respaldo = copy.deepcopy(self._rels_tree)
+        dirty_respaldo = self._dirty
+        escrituras_respaldo = dict(self.pending_writes)
+
+        def _revertir(indice: int, mensaje: str) -> dict[str, Any]:
+            self._tree = arbol_respaldo
+            self._rels_tree = rels_respaldo
+            self._dirty = dirty_respaldo
+            self.pending_writes = escrituras_respaldo
+            return {"exito": False, "fallo_en": indice + 1, "error": mensaje}
+
+        aplicadas = 0
+        detalle: list[dict[str, Any]] = []
+        for idx, op in enumerate(operaciones):
+            tipo = (op.get("tipo") or "").lower()
+            try:
+                if tipo == "informacion":
+                    tabla, pos = self._localizar_tabla(op)
+                    detalle.append({"tipo": tipo, **self._info_tabla(tabla, pos)})
+                    continue
+
+                if tipo == "reemplazar":
+                    tabla, pos = self._localizar_tabla(op)
+                    headers = op.get("headers") or []
+                    rows = op.get("rows") or []
+                    nueva = self._construir_tabla_apa(headers, rows, int(op.get("font_size", 9)))
+                    tabla.addprevious(nueva)
+                    tabla.getparent().remove(tabla)
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1,
+                                    "filas": len(rows) + 1, "columnas": len(headers)})
+                    continue
+
+                if tipo == "editar_celda":
+                    tabla, pos = self._localizar_tabla(op)
+                    filas = tabla.findall(qn("w", "tr"))
+                    fila = int(op.get("fila", 0))
+                    columna = int(op.get("columna", 0))
+                    if fila < 1 or fila > len(filas):
+                        raise ValueError(f"Fila fuera de rango: {fila} (hay {len(filas)} filas).")
+                    celdas = filas[fila - 1].findall(qn("w", "tc"))
+                    if columna < 1 or columna > len(celdas):
+                        raise ValueError(f"Columna fuera de rango: {columna} (hay {len(celdas)} columnas).")
+                    self._set_texto_celda(
+                        celdas[columna - 1], op.get("texto", ""),
+                        op.get("negrita"), op.get("cursiva"), op.get("alineacion"),
+                    )
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "fila": fila, "columna": columna})
+                    continue
+
+                if tipo == "establecer_encabezados":
+                    tabla, pos = self._localizar_tabla(op)
+                    filas = tabla.findall(qn("w", "tr"))
+                    if not filas:
+                        raise ValueError("La tabla no tiene filas.")
+                    headers = op.get("headers") or []
+                    celdas = filas[0].findall(qn("w", "tc"))
+                    if len(headers) != len(celdas):
+                        raise ValueError(f"Se esperaban {len(celdas)} encabezados y se recibieron {len(headers)}.")
+                    for tc, valor in zip(celdas, headers):
+                        self._set_texto_celda(tc, valor, negrita=True, alineacion="center")
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "columnas": len(headers)})
+                    continue
+
+                if tipo == "establecer_fila":
+                    tabla, pos = self._localizar_tabla(op)
+                    filas = tabla.findall(qn("w", "tr"))
+                    fila = int(op.get("fila", 0))
+                    valores = op.get("valores") or []
+                    if fila < 1 or fila > len(filas):
+                        raise ValueError(f"Fila fuera de rango: {fila} (hay {len(filas)} filas).")
+                    celdas = filas[fila - 1].findall(qn("w", "tc"))
+                    if len(valores) != len(celdas):
+                        raise ValueError(f"Se esperaban {len(celdas)} valores y se recibieron {len(valores)}.")
+                    for tc, valor in zip(celdas, valores):
+                        self._set_texto_celda(
+                            tc, valor,
+                            negrita=(True if fila == 1 else None),
+                            alineacion=("center" if fila == 1 else None),
+                        )
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "fila": fila})
+                    continue
+
+                if tipo == "establecer_columna":
+                    tabla, pos = self._localizar_tabla(op)
+                    filas = tabla.findall(qn("w", "tr"))
+                    columna = int(op.get("columna", 0))
+                    valores = op.get("valores") or []
+                    if len(valores) != len(filas):
+                        raise ValueError(f"Se esperaban {len(filas)} valores y se recibieron {len(valores)}.")
+                    for i, (fila, valor) in enumerate(zip(filas, valores)):
+                        celdas = fila.findall(qn("w", "tc"))
+                        if columna < 1 or columna > len(celdas):
+                            raise ValueError(f"Columna fuera de rango: {columna} (hay {len(celdas)} columnas).")
+                        self._set_texto_celda(
+                            celdas[columna - 1], valor,
+                            negrita=(True if i == 0 else None),
+                            alineacion=("center" if i == 0 else None),
+                        )
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "columna": columna})
+                    continue
+
+                if tipo == "agregar_fila":
+                    tabla, pos = self._localizar_tabla(op)
+                    if self._tiene_combinadas(tabla):
+                        raise ValueError("La tabla tiene celdas combinadas; no se pueden agregar filas con seguridad.")
+                    filas = tabla.findall(qn("w", "tr"))
+                    if not filas:
+                        raise ValueError("La tabla no tiene filas.")
+                    valores = op.get("valores") or []
+                    ncols = len(filas[-1].findall(qn("w", "tc")))
+                    if len(valores) != ncols:
+                        raise ValueError(f"Se esperaban {ncols} valores y se recibieron {len(valores)}.")
+                    origen = filas[-1] if len(filas) > 1 else filas[0]
+                    nueva = copy.deepcopy(origen)
+                    if len(filas) == 1:
+                        trpr = nueva.find(qn("w", "trPr"))
+                        if trpr is not None:
+                            for h in trpr.findall(qn("w", "tblHeader")):
+                                trpr.remove(h)
+                    negrita = op.get("negrita")
+                    if len(filas) == 1 and negrita is None:
+                        negrita = False
+                    for tc, valor in zip(nueva.findall(qn("w", "tc")), valores):
+                        self._set_texto_celda(tc, valor, negrita=negrita)
+                    posicion = op.get("posicion", "final")
+                    if posicion in (None, "", "final"):
+                        tabla.append(nueva)
+                    elif posicion in ("inicio", "principio"):
+                        filas[0].addnext(nueva)
+                    else:
+                        i = int(posicion)
+                        if i < 1 or i > len(filas):
+                            raise ValueError(f"Posición de fila fuera de rango: {i}.")
+                        filas[i - 1].addnext(nueva)
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "filas": len(filas) + 1})
+                    continue
+
+                if tipo == "eliminar_fila":
+                    tabla, pos = self._localizar_tabla(op)
+                    if self._tiene_combinadas(tabla):
+                        raise ValueError("La tabla tiene celdas combinadas; no se pueden eliminar filas con seguridad.")
+                    filas = tabla.findall(qn("w", "tr"))
+                    fila = int(op.get("fila", 0))
+                    if fila < 1 or fila > len(filas):
+                        raise ValueError(f"Fila fuera de rango: {fila} (hay {len(filas)} filas).")
+                    if len(filas) <= 1:
+                        raise ValueError("No se puede eliminar la única fila de la tabla.")
+                    tabla.remove(filas[fila - 1])
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "fila": fila})
+                    continue
+
+                if tipo == "agregar_columna":
+                    tabla, pos = self._localizar_tabla(op)
+                    if self._tiene_combinadas(tabla):
+                        raise ValueError("La tabla tiene celdas combinadas; no se pueden agregar columnas con seguridad.")
+                    filas = tabla.findall(qn("w", "tr"))
+                    if not filas:
+                        raise ValueError("La tabla no tiene filas.")
+                    ncols = len(filas[0].findall(qn("w", "tc")))
+                    grid = tabla.find(qn("w", "tblGrid"))
+                    gcs = grid.findall(qn("w", "gridCol")) if grid is not None else []
+                    if len(gcs) != ncols:
+                        raise ValueError("La tabla tiene un tblGrid inconsistente con sus celdas.")
+                    encabezado = op.get("encabezado", "")
+                    valores = op.get("valores") or []
+                    if len(valores) != len(filas) - 1:
+                        raise ValueError(
+                            f"Se esperaban {len(filas) - 1} valores de datos y se recibieron {len(valores)}."
+                        )
+                    posicion = op.get("posicion", "final")
+                    if posicion in (None, "", "final"):
+                        columna = ncols
+                    elif posicion in ("inicio", "principio"):
+                        columna = 0
+                    else:
+                        columna = int(posicion)
+                        if columna < 0 or columna > ncols:
+                            raise ValueError(f"Posición de columna fuera de rango: {columna}.")
+                    for i, fila in enumerate(filas):
+                        celdas = fila.findall(qn("w", "tc"))
+                        origen = celdas[min(max(columna - 1, 0), len(celdas) - 1)]
+                        nueva = copy.deepcopy(origen)
+                        texto = encabezado if i == 0 else valores[i - 1]
+                        self._set_texto_celda(
+                            nueva, texto,
+                            negrita=(True if i == 0 else False),
+                            alineacion=("center" if i == 0 else None),
+                        )
+                        if columna >= len(celdas):
+                            fila.append(nueva)
+                        else:
+                            celdas[columna].addprevious(nueva)
+                    nuevo_gc = copy.deepcopy(gcs[-1]) if gcs else etree.Element(qn("w", "gridCol"))
+                    if columna >= len(gcs):
+                        grid.append(nuevo_gc)
+                    else:
+                        gcs[columna].addprevious(nuevo_gc)
+                    self._redistribuir_anchos(tabla)
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "columnas": ncols + 1})
+                    continue
+
+                if tipo == "eliminar_columna":
+                    tabla, pos = self._localizar_tabla(op)
+                    if self._tiene_combinadas(tabla):
+                        raise ValueError("La tabla tiene celdas combinadas; no se pueden eliminar columnas con seguridad.")
+                    filas = tabla.findall(qn("w", "tr"))
+                    if not filas:
+                        raise ValueError("La tabla no tiene filas.")
+                    ncols = len(filas[0].findall(qn("w", "tc")))
+                    columna = int(op.get("columna", 0))
+                    if ncols <= 1:
+                        raise ValueError("No se puede eliminar la única columna de la tabla.")
+                    if columna < 1 or columna > ncols:
+                        raise ValueError(f"Columna fuera de rango: {columna} (hay {ncols} columnas).")
+                    grid = tabla.find(qn("w", "tblGrid"))
+                    gcs = grid.findall(qn("w", "gridCol")) if grid is not None else []
+                    if len(gcs) != ncols:
+                        raise ValueError("La tabla tiene un tblGrid inconsistente con sus celdas.")
+                    for fila in filas:
+                        celdas = fila.findall(qn("w", "tc"))
+                        if columna > len(celdas):
+                            raise ValueError("La tabla tiene filas con menos columnas de las esperadas.")
+                        fila.remove(celdas[columna - 1])
+                    grid.remove(gcs[columna - 1])
+                    self._redistribuir_anchos(tabla)
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1, "columnas": ncols - 1})
+                    continue
+
+                if tipo == "eliminar_tabla":
+                    tabla, pos = self._localizar_tabla(op)
+                    tabla.getparent().remove(tabla)
+                    aplicadas += 1
+                    detalle.append({"tipo": tipo, "tabla": pos + 1})
+                    continue
+
+                raise ValueError(f"Tipo de operación desconocido: {tipo!r}")
+            except Exception as exc:
+                return _revertir(idx, str(exc))
+
+        if aplicadas > 0:
+            self._dirty = True
+        return {
+            "exito": True,
+            "operaciones_aplicadas": aplicadas,
+            "tablas": len(self._tablas_cuerpo()),
+            "detalle": detalle,
+        }
+
+    @staticmethod
+    def _agregar_runs_formatados(
+        p: Any,
+        texto: str,
+        negrita: bool = False,
+        cursiva: bool = False,
+        tamano: int = 24,
+    ) -> None:
+        """Crea runs Times New Roman con soporte para **negrita** y *cursiva*."""
+        import re as _re
+
+        partes = _re.split(r"(\*\*.+?\*\*|\*[^*]+?\*)", texto)
+        for parte in partes:
+            if not parte:
+                continue
+            es_negrita = negrita
+            es_cursiva = cursiva
+            if parte.startswith("**") and parte.endswith("**") and len(parte) > 4:
+                parte = parte[2:-2]
+                es_negrita = True
+            elif parte.startswith("*") and parte.endswith("*") and len(parte) > 2:
+                parte = parte[1:-1]
+                es_cursiva = True
+
+            r = etree.SubElement(p, qn("w", "r"))
+            rPr = etree.SubElement(r, qn("w", "rPr"))
+            rFonts = etree.SubElement(rPr, qn("w", "rFonts"))
+            for atributo in ("ascii", "hAnsi", "cs"):
+                rFonts.set(qn("w", atributo), "Times New Roman")
+            if es_negrita:
+                etree.SubElement(rPr, qn("w", "b"))
+            if es_cursiva:
+                etree.SubElement(rPr, qn("w", "i"))
+            sz = etree.SubElement(rPr, qn("w", "sz"))
+            sz.set(qn("w", "val"), str(tamano))
+            szCs = etree.SubElement(rPr, qn("w", "szCs"))
+            szCs.set(qn("w", "val"), str(tamano))
+            t = etree.SubElement(r, qn("w", "t"))
+            t.text = parte
+            if parte.strip() != parte:
+                t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+
+    def _crear_parrafo_bloque(self, bloque: dict[str, Any]) -> Any:
+        tipo = (bloque.get("tipo") or "parrafo").lower()
+        texto = bloque.get("texto", "") or ""
+        para_id = bloque.get("para_id")
+        estilo = bloque.get("estilo")
+        jc = bloque.get("alineacion")
+        sangria = bloque.get("sangria")
+        colgante = bloque.get("colgante")
+        antes = bloque.get("antes")
+        despues = bloque.get("despues")
+        tamano = int(bloque.get("tamano", 24))
+        negrita = bool(bloque.get("negrita", False))
+        cursiva = bool(bloque.get("cursiva", False))
+
+        if tipo == "titulo1":
+            estilo = estilo or "Ttulo1"
+            jc = jc or "center"
+            negrita = True
+            antes = 240 if antes is None else antes
+            despues = 120 if despues is None else despues
+            sangria = False
+        elif tipo == "titulo2":
+            estilo = estilo or "Ttulo2"
+            jc = jc or "left"
+            negrita = True
+            antes = 200 if antes is None else antes
+            despues = 80 if despues is None else despues
+            sangria = False
+        elif tipo == "titulo3":
+            estilo = estilo or "Ttulo3"
+            jc = jc or "left"
+            negrita = True
+            antes = 160 if antes is None else antes
+            despues = 60 if despues is None else despues
+            sangria = False
+        elif tipo == "vineta":
+            estilo = estilo or "Normal"
+            jc = jc or "left"
+            sangria = False
+            colgante = 360 if colgante is None else colgante
+            if not texto.startswith("•"):
+                texto = "• " + texto
+        elif tipo == "referencia":
+            estilo = estilo or "Normal"
+            jc = jc or "left"
+            sangria = False
+            colgante = 720 if colgante is None else colgante
+        elif tipo == "centrado":
+            estilo = estilo or "Normal"
+            jc = jc or "center"
+            sangria = False
+        else:  # parrafo
+            estilo = estilo or "Normal"
+            jc = jc or "left"
+            sangria = True if sangria is None else sangria
+            colgante = 0 if colgante is None else colgante
+
+        p = etree.Element(qn("w", "p"))
+        if para_id:
+            p.set("{http://schemas.microsoft.com/office/word/2010/wordml}paraId", para_id)
+        pPr = etree.SubElement(p, qn("w", "pPr"))
+        if estilo:
+            pStyle = etree.SubElement(pPr, qn("w", "pStyle"))
+            pStyle.set(qn("w", "val"), estilo)
+        if tipo in ("titulo1", "titulo2", "titulo3"):
+            etree.SubElement(pPr, qn("w", "keepNext"))
+        sp = etree.SubElement(pPr, qn("w", "spacing"))
+        sp.set(qn("w", "before"), str(antes if antes is not None else 0))
+        sp.set(qn("w", "after"), str(despues if despues is not None else 0))
+        sp.set(qn("w", "line"), "480")
+        sp.set(qn("w", "lineRule"), "auto")
+        if colgante:
+            ind = etree.SubElement(pPr, qn("w", "ind"))
+            ind.set(qn("w", "left"), "720")
+            ind.set(qn("w", "hanging"), str(colgante))
+        elif sangria:
+            ind = etree.SubElement(pPr, qn("w", "ind"))
+            ind.set(qn("w", "firstLine"), "720")
+        if jc:
+            j = etree.SubElement(pPr, qn("w", "jc"))
+            j.set(qn("w", "val"), jc)
+
+        if tipo in ("salto", "vacio"):
+            if tipo == "salto":
+                r = etree.SubElement(p, qn("w", "r"))
+                br = etree.SubElement(r, qn("w", "br"))
+                br.set(qn("w", "type"), "page")
+        elif texto:
+            self._agregar_runs_formatados(p, texto, negrita=negrita, cursiva=cursiva, tamano=tamano)
+        return p
+
+    def insertar_bloques(
+        self,
+        anchor_text: str,
+        bloques: list[dict[str, Any]],
+        position: str = "after",
+    ) -> dict[str, Any]:
+        """
+        Inserta una secuencia de bloques (títulos, párrafos, viñetas, referencias,
+        saltos de página o párrafos vacíos) a partir de un ancla del cuerpo.
+        Solo considera párrafos hijos directos de <w:body>, nunca el índice.
+        """
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return {"exito": False, "error": "No se encontró <w:body>"}
+
+        ancla = None
+        for el in body:
+            if el.tag == qn("w", "p") and anchor_text in self._texto_de_nodo(el):
+                ancla = el
+                break
+        if ancla is None:
+            return {"exito": False, "error": f"Ancla {anchor_text!r} no encontrada en el cuerpo"}
+
+        elementos = [self._crear_parrafo_bloque(b) for b in bloques]
+        if not elementos:
+            return {"exito": False, "error": "La lista de bloques está vacía"}
+
+        if position.lower() in ("antes", "before"):
+            for el in elementos:
+                ancla.addprevious(el)
+        else:
+            cursor = ancla
+            for el in elementos:
+                cursor.addnext(el)
+                cursor = el
+
+        self._dirty = True
+        return {"exito": True, "bloques_insertados": len(elementos), "ancla": anchor_text}
+
+    def editar_titulos(self, cambios: list[dict[str, Any]]) -> dict[str, Any]:
+        """
+        Renombra y normaliza títulos existentes del cuerpo (no del índice).
+        Cada cambio admite: buscar, nuevo, estilo, ocurrencia y alineacion.
+        """
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return {"exito": False, "error": "No se encontró <w:body>"}
+
+        arbol_respaldo = copy.deepcopy(self._tree)
+        rels_respaldo = copy.deepcopy(self._rels_tree)
+        dirty_respaldo = self._dirty
+        escrituras_respaldo = dict(self.pending_writes)
+
+        def _revertir(idx: int, mensaje: str) -> dict[str, Any]:
+            self._tree = arbol_respaldo
+            self._rels_tree = rels_respaldo
+            self._dirty = dirty_respaldo
+            self.pending_writes = escrituras_respaldo
+            return {"exito": False, "fallo_en": idx + 1, "error": mensaje}
+
+        aplicados = 0
+        for idx, cambio in enumerate(cambios):
+            buscar = cambio.get("buscar", "")
+            nuevo = cambio.get("nuevo", "")
+            estilo = cambio.get("estilo")
+            ocurrencia = int(cambio.get("ocurrencia", 1))
+            alineacion = cambio.get("alineacion")
+
+            if estilo:
+                mapa_estilos = {
+                    "heading1": "Ttulo1",
+                    "heading2": "Ttulo2",
+                    "heading3": "Ttulo3",
+                }
+                estilo = mapa_estilos.get(estilo.lower(), estilo)
+
+            if not buscar or not nuevo:
+                return _revertir(idx, "Los campos 'buscar' y 'nuevo' son obligatorios")
+
+            candidatos = [
+                el for el in body
+                if el.tag == qn("w", "p") and buscar in self._texto_de_nodo(el)
+            ]
+            if len(candidatos) < ocurrencia:
+                return _revertir(
+                    idx,
+                    f"Se esperaban al menos {ocurrencia} coincidencias de {buscar!r} "
+                    f"en el cuerpo, pero se encontraron {len(candidatos)}",
+                )
+            p = candidatos[ocurrencia - 1]
+
+            for hijo in list(p):
+                if hijo.tag != qn("w", "pPr"):
+                    p.remove(hijo)
+
+            pPr_viejo = p.find(qn("w", "pPr"))
+            rPr_conservado = None
+            if pPr_viejo is not None:
+                rPr_conservado = pPr_viejo.find(qn("w", "rPr"))
+                if rPr_conservado is not None:
+                    rPr_conservado = copy.deepcopy(rPr_conservado)
+                p.remove(pPr_viejo)
+            pPr = etree.Element(qn("w", "pPr"))
+            p.insert(0, pPr)
+
+            if estilo:
+                ps = etree.SubElement(pPr, qn("w", "pStyle"))
+                ps.set(qn("w", "val"), estilo)
+            if (estilo or "").lower() in ("heading1", "heading2", "heading3", "ttulo1", "ttulo2"):
+                etree.SubElement(pPr, qn("w", "keepNext"))
+            sp = etree.SubElement(pPr, qn("w", "spacing"))
+            sp.set(qn("w", "before"), "240")
+            sp.set(qn("w", "after"), "120")
+            sp.set(qn("w", "line"), "480")
+            sp.set(qn("w", "lineRule"), "auto")
+            if alineacion is None:
+                alineacion = "center" if (estilo or "").lower() in ("heading1", "ttulo1") else "left"
+            jc = etree.SubElement(pPr, qn("w", "jc"))
+            jc.set(qn("w", "val"), alineacion)
+            if rPr_conservado is not None:
+                pPr.append(rPr_conservado)
+
+            self._agregar_runs_formatados(p, nuevo, negrita=True, tamano=24)
+            aplicados += 1
+
+        self._dirty = True
+        return {"exito": True, "titulos_editados": aplicados}
+
+    # ── Reconstrucción del índice (TOC) ───────────────────────────────────────
+
+    def reconstruir_indice(
+        self,
+        max_level: int = 2,
+        title: str = "ÍNDICE",
+    ) -> dict[str, Any]:
+        """
+        Reconstruye las entradas cacheadas del campo TOC a partir de los
+        títulos reales del cuerpo (Ttulo1/Ttulo2/Heading1/Heading2).
+        Conserva el campo TOC, agrega marcadores internos para los PAGEREF
+        y marca settings.xml para que Word actualice los números de página.
+        """
+        body = self.tree.find(qn("w", "body"))
+        if body is None:
+            return {"exito": False, "error": "No se encontró <w:body>"}
+
+        sdt = None
+        for child in body:
+            if child.tag != qn("w", "sdt"):
+                continue
+            for instr in child.iter(qn("w", "instrText")):
+                if "TOC" in (instr.text or "").upper():
+                    sdt = child
+                    break
+            if sdt is not None:
+                break
+        if sdt is None:
+            return {"exito": False, "error": "No se encontró un campo TOC en <w:body>"}
+
+        content = sdt.find(qn("w", "sdtContent"))
+        if content is None:
+            return {"exito": False, "error": "El campo TOC no tiene <w:sdtContent>"}
+
+        mapa_niveles = {
+            "Ttulo1": 1, "Heading1": 1,
+            "Ttulo2": 2, "Heading2": 2,
+            "Ttulo3": 3, "Heading3": 3,
+        }
+        encabezados: list[tuple[int, str, Any]] = []
+        for child in body:
+            if child.tag != qn("w", "p"):
+                continue
+            ppr = child.find(qn("w", "pPr"))
+            if ppr is None:
+                continue
+            ps = ppr.find(qn("w", "pStyle"))
+            if ps is None:
+                continue
+            nivel = mapa_niveles.get(ps.get(qn("w", "val")) or "")
+            if not nivel or nivel > max_level:
+                continue
+            texto = "".join((t.text or "") for t in child.iter(qn("w", "t"))).strip()
+            if not texto:
+                continue
+            encabezados.append((nivel, texto, child))
+
+        def _marcador(p: Any, idx: int) -> str:
+            existente = p.find(qn("w", "bookmarkStart"))
+            if existente is not None and existente.get(qn("w", "name")):
+                return existente.get(qn("w", "name"))
+            nombre = f"_TocSV{idx:04d}"
+            inicio = etree.Element(qn("w", "bookmarkStart"))
+            inicio.set(qn("w", "id"), str(9000 + idx))
+            inicio.set(qn("w", "name"), nombre)
+            fin = etree.Element(qn("w", "bookmarkEnd"))
+            fin.set(qn("w", "id"), str(9000 + idx))
+            ppr = p.find(qn("w", "pPr"))
+            p.insert(1 if ppr is not None else 0, inicio)
+            p.append(fin)
+            return nombre
+
+        def _run_texto(padre: Any, texto: str, negrita: bool = False) -> Any:
+            r = etree.SubElement(padre, qn("w", "r"))
+            rPr = etree.SubElement(r, qn("w", "rPr"))
+            rFonts = etree.SubElement(rPr, qn("w", "rFonts"))
+            for atributo in ("ascii", "hAnsi", "cs"):
+                rFonts.set(qn("w", atributo), "Times New Roman")
+            if negrita:
+                etree.SubElement(rPr, qn("w", "b"))
+            sz = etree.SubElement(rPr, qn("w", "sz"))
+            sz.set(qn("w", "val"), "24")
+            t = etree.SubElement(r, qn("w", "t"))
+            t.text = texto
+            return r
+
+        def _campo(padre: Any, tipo: str) -> None:
+            r = etree.SubElement(padre, qn("w", "r"))
+            fc = etree.SubElement(r, qn("w", "fldChar"))
+            fc.set(qn("w", "fldCharType"), tipo)
+
+        for child in list(content):
+            content.remove(child)
+
+        if title:
+            p_titulo = etree.SubElement(content, qn("w", "p"))
+            pPr = etree.SubElement(p_titulo, qn("w", "pPr"))
+            ps = etree.SubElement(pPr, qn("w", "pStyle"))
+            ps.set(qn("w", "val"), "TtuloTDC")
+            jc = etree.SubElement(pPr, qn("w", "jc"))
+            jc.set(qn("w", "val"), "center")
+            _run_texto(p_titulo, title, negrita=True)
+
+        p_inicio = etree.SubElement(content, qn("w", "p"))
+        _campo(p_inicio, "begin")
+        r_instr = etree.SubElement(p_inicio, qn("w", "r"))
+        instr = etree.SubElement(r_instr, qn("w", "instrText"))
+        instr.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        instr.text = f' TOC \\o "1-{max_level}" \\h \\z \\u '
+        _campo(p_inicio, "separate")
+
+        for idx, (nivel, texto, heading) in enumerate(encabezados, start=1):
+            bm = _marcador(heading, idx)
+            p = etree.SubElement(content, qn("w", "p"))
+            pPr = etree.SubElement(p, qn("w", "pPr"))
+            ps = etree.SubElement(pPr, qn("w", "pStyle"))
+            ps.set(qn("w", "val"), f"TDC{nivel}")
+            tabs = etree.SubElement(pPr, qn("w", "tabs"))
+            tab = etree.SubElement(tabs, qn("w", "tab"))
+            tab.set(qn("w", "val"), "right")
+            tab.set(qn("w", "leader"), "dot")
+            tab.set(qn("w", "pos"), "9350")
+            sp = etree.SubElement(pPr, qn("w", "spacing"))
+            sp.set(qn("w", "before"), "0")
+            sp.set(qn("w", "after"), "0")
+            sp.set(qn("w", "line"), "240")
+            sp.set(qn("w", "lineRule"), "auto")
+            ind = etree.SubElement(pPr, qn("w", "ind"))
+            ind.set(qn("w", "left"), str((nivel - 1) * 360))
+            jc = etree.SubElement(pPr, qn("w", "jc"))
+            jc.set(qn("w", "val"), "left")
+
+            link = etree.SubElement(p, qn("w", "hyperlink"))
+            link.set(qn("w", "anchor"), bm)
+            link.set(qn("w", "history"), "1")
+            _run_texto(link, texto, negrita=(nivel == 1))
+            r_tab = etree.SubElement(link, qn("w", "r"))
+            etree.SubElement(r_tab, qn("w", "tab"))
+            _campo(link, "begin")
+            r_instr = etree.SubElement(link, qn("w", "r"))
+            instr = etree.SubElement(r_instr, qn("w", "instrText"))
+            instr.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            instr.text = f" PAGEREF {bm} \\h "
+            _campo(link, "separate")
+            _run_texto(link, "1")
+            _campo(link, "end")
+
+        ultimo = content[-1]
+        _campo(ultimo, "end")
+
+        try:
+            with zipfile.ZipFile(io.BytesIO(self._zip_bytes)) as z:
+                raw_settings = z.read("word/settings.xml")
+            settings = etree.fromstring(
+                raw_settings,
+                parser=etree.XMLParser(remove_blank_text=False, recover=True),
+            )
+            for previo in settings.findall(qn("w", "updateFields")):
+                settings.remove(previo)
+            update = etree.SubElement(settings, qn("w", "updateFields"))
+            update.set(qn("w", "val"), "true")
+            self.pending_writes["word/settings.xml"] = self._serialize_xml(settings)
+        except KeyError:
+            pass
+
+        self._dirty = True
+        return {
+            "exito": True,
+            "entradas": len(encabezados),
+            "niveles": max_level,
+            "titulo": title,
+        }
 
     # ── Ensamblado de Plantilla Maestra ───────────────────────────────────────
 

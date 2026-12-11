@@ -49,7 +49,7 @@ from .navegador_documentos import (
     leer_rango_documento,
     obtener_esquema_documento,
 )
-from .utils import JsonDict, get_logger
+from .utils import JsonDict, get_logger, qn, NS
 
 log = get_logger("lucero.server")
 
@@ -382,6 +382,290 @@ def lote_quirurgico(
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
         log.error("[TOOL ERROR] lote_quirurgico: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2b: gestionar_bloques  (mover / eliminar bloques por ancla)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def gestionar_bloques(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    operaciones: Annotated[list[dict[str, Any]], (
+        "Lista de operaciones ordenadas:\n"
+        "- {'tipo': 'eliminar', 'desde': str, 'hasta': str}\n"
+        "- {'tipo': 'eliminar_vacios', 'desde': str, 'hasta': str}\n"
+        "- {'tipo': 'mover', 'desde': str, 'hasta': str, 'ancla': str, 'posicion': 'antes'|'despues'}"
+    )],
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y retorna el plan sin escribir a disco"] = False,
+) -> str:
+    """
+    Mueve o elimina bloques contiguos de párrafos identificados por su texto.
+    El rango es inclusivo: desde el párrafo que contiene 'desde' hasta el que contiene 'hasta'.
+    Si cualquier operación falla, se cancela todo y NO se toca el archivo.
+    """
+    log.info("[TOOL] gestionar_bloques en %s (%d operaciones, simulacion=%s)",
+             docx_path, len(operaciones), simulacion)
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.gestionar_bloques(operaciones)
+        if not resultado.get("exito"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion:
+            return json.dumps({
+                "success": True,
+                "simulacion": True,
+                "detail": resultado,
+            }, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] gestionar_bloques: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2c: insertar_tabla_apa  (tabla nativa APA 7)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def insertar_tabla_apa(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    anchor_text: Annotated[str, "Texto del párrafo después del cual se inserta la tabla"],
+    headers: Annotated[list[str], "Encabezados de columna"],
+    rows: Annotated[list[list[str]], "Filas de la tabla (mismo número de columnas que los encabezados)"],
+    position: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
+    caption: Annotated[str | None, "Etiqueta de tabla en negrita (ej. 'Tabla 2. Operacionalización de variables')"] = None,
+    note: Annotated[str | None, "Nota al pie de la tabla en cursiva"] = None,
+    font_size: Annotated[int, "Tamaño de fuente en puntos"] = 9,
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
+) -> str:
+    """
+    Inserta una tabla con formato APA 7 (tres líneas horizontales, sin mallas verticales),
+    encabezado en negrita y repetible entre páginas.
+    """
+    log.info("[TOOL] insertar_tabla_apa en %s (%dx%d)", docx_path, len(rows) + 1, len(headers))
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.insertar_tabla_apa(
+            anchor_text=anchor_text,
+            headers=headers,
+            rows=rows,
+            position=position,
+            caption=caption,
+            note=note,
+            font_size=font_size,
+        )
+        if not resultado.get("success"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion:
+            resultado["simulacion"] = True
+            return json.dumps(resultado, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] insertar_tabla_apa: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2d: insertar_bloques  (títulos, párrafos, viñetas, referencias)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2c2: gestionar_tablas  (reemplazar / editar tablas existentes)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def gestionar_tablas(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    operaciones: Annotated[list[dict[str, Any]], (
+        "Lista de operaciones atómicas. Cada una localiza la tabla con "
+        "'indice' (1-based), 'caption' (texto del párrafo anterior) o 'ancla'.\n"
+        "- {'tipo':'informacion','indice':1}\n"
+        "- {'tipo':'reemplazar','indice':1,'headers':[...],'rows':[[...]],'font_size':9}\n"
+        "- {'tipo':'editar_celda','indice':1,'fila':2,'columna':3,'texto':'...',"
+        "'negrita':false,'cursiva':false,'alineacion':'left'|'center'|'right'}\n"
+        "- {'tipo':'establecer_encabezados','indice':1,'headers':[...]}\n"
+        "- {'tipo':'establecer_fila','indice':1,'fila':2,'valores':[...]}\n"
+        "- {'tipo':'establecer_columna','indice':1,'columna':2,'valores':[...]}\n"
+        "- {'tipo':'agregar_fila','indice':1,'valores':[...],'posicion':'final'|'inicio'|N}\n"
+        "- {'tipo':'eliminar_fila','indice':1,'fila':2}\n"
+        "- {'tipo':'agregar_columna','indice':1,'encabezado':'...','valores':[...],"
+        "'posicion':'final'|'inicio'|N}\n"
+        "- {'tipo':'eliminar_columna','indice':1,'columna':2}\n"
+        "- {'tipo':'eliminar_tabla','indice':1}"
+    )],
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
+) -> str:
+    """
+    Gestiona tablas existentes sin recrear el documento: reemplaza una tabla completa,
+    edita celdas, agrega o elimina filas/columnas y actualiza encabezados. Las operaciones
+    son atómicas: si una falla, se revierte todo el lote y no se toca el archivo.
+    """
+    log.info("[TOOL] gestionar_tablas en %s (%d operaciones, simulacion=%s)",
+             docx_path, len(operaciones), simulacion)
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.gestionar_tablas(operaciones)
+        if not resultado.get("exito"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion or resultado.get("operaciones_aplicadas", 0) == 0:
+            return json.dumps({
+                "success": True,
+                "simulacion": simulacion,
+                "detail": resultado,
+            }, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] gestionar_tablas: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+@mcp.tool()
+def insertar_bloques(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    anchor_text: Annotated[str, "Texto del párrafo de anclaje en el cuerpo"],
+    bloques: Annotated[list[dict[str, Any]], (
+        "Secuencia de bloques. Cada uno admite: tipo "
+        "('titulo1'|'titulo2'|'titulo3'|'parrafo'|'vineta'|'referencia'|'centrado'|'salto'|'vacio'), "
+        "texto, negrita, cursiva, alineacion, sangria, colgante, antes, despues, tamano, para_id"
+    )],
+    position: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
+) -> str:
+    """
+    Inserta varios bloques estructurados en una sola operación atómica.
+    Los títulos usan Heading1/Heading2/Heading3 y el cuerpo Times New Roman 12.
+    Soporta **negrita** y *cursiva* dentro del texto.
+    """
+    log.info("[TOOL] insertar_bloques en %s (%d bloques)", docx_path, len(bloques))
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.insertar_bloques(anchor_text, bloques, position)
+        if not resultado.get("exito"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion:
+            return json.dumps({
+                "success": True,
+                "simulacion": True,
+                "detail": resultado,
+            }, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] insertar_bloques: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2e: editar_titulos  (renombrar y normalizar títulos del cuerpo)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def editar_titulos(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    cambios: Annotated[list[dict[str, Any]], (
+        "Lista de cambios: {'buscar': str, 'nuevo': str, 'estilo': 'Heading1'|'Heading2', "
+        "'ocurrencia': int, 'alineacion': 'left'|'center'}"
+    )],
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
+) -> str:
+    """
+    Renombra títulos existentes y los normaliza a Heading1/Heading2.
+    Solo opera sobre párrafos hijos directos de <w:body>: nunca toca el índice.
+    Si un cambio falla, se revierte todo el lote.
+    """
+    log.info("[TOOL] editar_titulos en %s (%d cambios)", docx_path, len(cambios))
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.editar_titulos(cambios)
+        if not resultado.get("exito"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion:
+            return json.dumps({
+                "success": True,
+                "simulacion": True,
+                "detail": resultado,
+            }, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] editar_titulos: %s", exc, exc_info=True)
+        return serializar_respuesta_compacta({"error": str(exc)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL 4.2f: reconstruir_indice  (entradas TOC desde títulos reales)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def reconstruir_indice(
+    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    max_level: Annotated[int, "Profundidad máxima de títulos a incluir (1-3)"] = 2,
+    title: Annotated[str, "Título visible del índice (vacío = sin título)"] = "ÍNDICE",
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
+) -> str:
+    """
+    Reconstruye las entradas cacheadas del campo TOC a partir de los títulos
+    reales del cuerpo (Ttulo1/Ttulo2/Ttulo3). Conserva el campo TOC, agrega
+    marcadores internos para los PAGEREF y marca settings.xml para que Word
+    actualice los números de página al abrir el documento.
+    """
+    log.info("[TOOL] reconstruir_indice en %s (niveles=%d)", docx_path, max_level)
+    try:
+        surgeon = DocxSurgeon(docx_path)
+        resultado = surgeon.reconstruir_indice(max_level=max_level, title=title)
+        if not resultado.get("exito"):
+            return serializar_respuesta_compacta(resultado)
+        if simulacion:
+            return json.dumps({
+                "success": True,
+                "simulacion": True,
+                "detail": resultado,
+            }, ensure_ascii=False, indent=2)
+        commit_result = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": True,
+            "simulacion": False,
+            "detail": resultado,
+            "commit": commit_result,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] reconstruir_indice: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1678,6 +1962,65 @@ def surgical_search_replace_excel(
     except Exception as exc:
         log.error("[TOOL ERROR] surgical_search_replace_excel: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
+
+
+@mcp.tool()
+def normalizar_evidencia_academica(
+    docx_path: Annotated[str, "Ruta al archivo .docx a normalizar"],
+    materia: Annotated[str, "Nombre de la materia (ej. Programación Web)"],
+    evidencia: Annotated[str, "Nombre de la evidencia"],
+    alumnos: Annotated[list[str], "Lista de alumnos con número de control"],
+    unidad: Annotated[str, "Unidad de la asignatura"],
+    docente: Annotated[str, "Nombre del docente con grado"],
+    fecha: Annotated[str, "Ciudad y fecha (ej. Naranjos, Ver., noviembre 2026)"],
+    entradas_indice: Annotated[list[list[Any]], "Lista de entradas del índice [[texto, nivel, pagina], ...]"],
+    ancla_fin_indice: Annotated[str, "Texto que identifica el inicio del cuerpo tras el índice"] = "Introducción",
+    carrera: Annotated[str, "Nombre de la carrera"] = "INGENIERÍA EN TECNOLOGÍAS DE LA INFORMACIÓN Y COMUNICACIONES",
+    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+) -> str:
+    """
+    Normaliza de forma integral una evidencia académica según estándares TecNM y APA 7:
+    1. Reestructura la portada institucional (cuadro de texto) colocando la información en el
+       renglón debajo de cada enunciado y eliminando cualquier duplicación residual.
+    2. Inyecta salto de página formal tras la portada (Página 1).
+    3. Construye el Índice General formal con tabuladores punteados (leader='dot') y salto de página (Página 2).
+    4. Garantiza que el contenido del cuerpo arranque limpio en la Página 3.
+    """
+    try:
+        from .normalizador_academico import (
+            estructurar_portada_institucional,
+            estructurar_indice_general,
+            limpiar_cuerpo_y_titulos_apa,
+        )
+        surgeon = DocxSurgeon(docx_path)
+        exito_portada = estructurar_portada_institucional(
+            surgeon=surgeon,
+            materia=materia,
+            evidencia=evidencia,
+            alumnos=alumnos,
+            unidad=unidad,
+            docente=docente,
+            fecha=fecha,
+            carrera=carrera,
+        )
+        entradas_tuplas = [(item[0], int(item[1]), int(item[2])) for item in entradas_indice]
+        exito_indice = estructurar_indice_general(
+            surgeon=surgeon,
+            entradas=entradas_tuplas,
+            ancla_fin_indice=ancla_fin_indice,
+        )
+        res_limpieza = limpiar_cuerpo_y_titulos_apa(surgeon)
+        commit_res = surgeon.commit_changes(output_path)
+        return json.dumps({
+            "success": exito_portada and exito_indice,
+            "portada_normalizada": exito_portada,
+            "indice_inyectado": exito_indice,
+            "limpieza_cuerpo": res_limpieza,
+            "commit": commit_res,
+        }, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        log.error("[TOOL ERROR] normalizar_evidencia_academica: %s", exc, exc_info=True)
+        return json.dumps({"error": str(exc)}, ensure_ascii=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
