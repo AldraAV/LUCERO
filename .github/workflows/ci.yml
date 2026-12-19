@@ -1,0 +1,77 @@
+name: CI de Calidad y Pruebas — LUCERO
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad-y-esquemas:
+    name: Calidad estatica, esquemas y empaquetado
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Configurar uv y Python 3.11
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Sincronizar dependencias de desarrollo
+        run: uv sync --extra dev --frozen
+
+      - name: Ejecutar linter (Ruff)
+        run: uv run --no-sync ruff check src tests scripts/exportar_herramientas.py
+
+      - name: Ejecutar verificacion de tipos (Mypy)
+        run: uv run --no-sync mypy src
+
+      - name: Verificar sincronizacion de esquemas MCP
+        run: uv run --no-sync python scripts/exportar_herramientas.py --verificar
+
+      - name: Verificar construccion del paquete (wheel y sdist)
+        run: uv build
+
+  pruebas:
+    name: Pruebas (${{ matrix.os }} / Python ${{ matrix.python-version }})
+    needs: calidad-y-esquemas
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11"]
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Configurar uv y Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Sincronizar dependencias de desarrollo
+        run: uv sync --extra dev --frozen
+
+      - name: Ejecutar suite completa de pruebas
+        run: uv run --no-sync pytest -v
