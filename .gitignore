@@ -32,6 +32,9 @@ temp/
 Thumbs.db
 
 # Salidas y archivos temporales generados
+dist/
+build/
+*.egg-info/
 node_modules/
 graphify-out/
 *.docx

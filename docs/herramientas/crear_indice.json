@@ -1,0 +1,17 @@
+{
+  "description": "Genera un índice temático y conceptual estructurado de temas clave discutidos en el documento.",
+  "name": "crear_indice",
+  "parameters": {
+    "properties": {
+      "document_path": {
+        "title": "Document Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "document_path"
+    ],
+    "title": "crear_indiceArguments",
+    "type": "object"
+  }
+}

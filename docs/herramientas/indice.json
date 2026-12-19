@@ -1,373 +1,464 @@
 {
   "herramientas": [
     {
-      "archivo": "batch_normalize_styles.json",
-      "es_alias_obsoleto": false,
-      "nombre": "batch_normalize_styles",
-      "resumen": "Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada."
+      "alias_obsoletos": [
+        "search_in_doc"
+      ],
+      "archivo": "buscar_en_documento.json",
+      "nombre": "buscar_en_documento",
+      "resumen": "Busca texto en un documento y devuelve coincidencias numeradas con contexto acotado."
     },
     {
-      "archivo": "batch_process.json",
-      "es_alias_obsoleto": false,
-      "nombre": "batch_process",
-      "resumen": "Procesa por lotes todos los documentos de una carpeta aplicando una acción específica"
+      "alias_obsoletos": [
+        "surgical_search_replace_excel"
+      ],
+      "archivo": "buscar_reemplazar_excel.json",
+      "nombre": "buscar_reemplazar_excel",
+      "resumen": "Busca y reemplaza cadenas de texto en las celdas de una o todas las hojas del libro,"
     },
     {
-      "archivo": "commit_changes.json",
-      "es_alias_obsoleto": false,
-      "nombre": "commit_changes",
-      "resumen": "Reempaqueta el DOCX asegurando que [Content_Types].xml, todas las"
+      "alias_obsoletos": [
+        "pro_encrypt_document"
+      ],
+      "archivo": "cifrar_documento.json",
+      "nombre": "cifrar_documento",
+      "resumen": "Encrypt documents with AES-256 and PBKDF2."
     },
     {
-      "archivo": "compare_documents.json",
-      "es_alias_obsoleto": false,
-      "nombre": "compare_documents",
+      "alias_obsoletos": [
+        "compare_documents"
+      ],
+      "archivo": "comparar_documentos.json",
+      "nombre": "comparar_documentos",
       "resumen": "Compara de forma inteligente múltiples documentos de gestión pública para identificar"
     },
     {
-      "archivo": "completeness_check.json",
-      "es_alias_obsoleto": false,
-      "nombre": "completeness_check",
-      "resumen": "Analiza si el documento contiene un listado específico de secciones requeridas,"
+      "alias_obsoletos": [
+        "commit_changes"
+      ],
+      "archivo": "confirmar_cambios.json",
+      "nombre": "confirmar_cambios",
+      "resumen": "Reempaqueta el DOCX asegurando que [Content_Types].xml, todas las"
     },
     {
-      "archivo": "create_checklist.json",
-      "es_alias_obsoleto": false,
-      "nombre": "create_checklist",
-      "resumen": "Analiza un documento de directrices, requerimientos o contrato y genera una lista de verificación (checklist)"
-    },
-    {
-      "archivo": "create_executive_brief.json",
-      "es_alias_obsoleto": false,
-      "nombre": "create_executive_brief",
-      "resumen": "Consolida un informe ejecutivo analítico ultra-condensado de 1 página a partir de múltiples"
-    },
-    {
-      "archivo": "create_index.json",
-      "es_alias_obsoleto": false,
-      "nombre": "create_index",
+      "alias_obsoletos": [
+        "create_index"
+      ],
+      "archivo": "crear_indice.json",
+      "nombre": "crear_indice",
       "resumen": "Genera un índice temático y conceptual estructurado de temas clave discutidos en el documento."
     },
     {
-      "archivo": "cross_reference.json",
-      "es_alias_obsoleto": false,
-      "nombre": "cross_reference",
-      "resumen": "Mapea referencias y relaciones implícitas o explícitas entre un conjunto de documentos."
+      "alias_obsoletos": [
+        "create_checklist"
+      ],
+      "archivo": "crear_lista_verificacion.json",
+      "nombre": "crear_lista_verificacion",
+      "resumen": "Analiza un documento de directrices, requerimientos o contrato y genera una lista de verificación (checklist)"
     },
     {
-      "archivo": "detect_conflicts.json",
-      "es_alias_obsoleto": false,
-      "nombre": "detect_conflicts",
+      "alias_obsoletos": [
+        "create_executive_brief"
+      ],
+      "archivo": "crear_resumen_ejecutivo.json",
+      "nombre": "crear_resumen_ejecutivo",
+      "resumen": "Consolida un informe ejecutivo analítico ultra-condensado de 1 página a partir de múltiples"
+    },
+    {
+      "alias_obsoletos": [
+        "detect_conflicts"
+      ],
+      "archivo": "detectar_conflictos.json",
+      "nombre": "detectar_conflictos",
       "resumen": "Detecta discrepancias, inconsistencias conceptuales o discrepancias de datos (ej. montos discrepantes o"
     },
     {
-      "archivo": "edit_section_layout.json",
-      "es_alias_obsoleto": false,
-      "nombre": "edit_section_layout",
+      "alias_obsoletos": [
+        "edit_section_layout"
+      ],
+      "archivo": "editar_diseno_seccion.json",
+      "nombre": "editar_diseno_seccion",
       "resumen": "Ajusta margenes, tamano de hoja y numeracion APA en secciones (//w:sectPr) y encabezados."
     },
     {
+      "alias_obsoletos": [
+        "surgical_style_edit"
+      ],
+      "archivo": "editar_estilo.json",
+      "nombre": "editar_estilo",
+      "resumen": "Inyecta o modifica propiedades de estilo avanzadas (OOXML) directamente en el"
+    },
+    {
       "archivo": "editar_titulos.json",
-      "es_alias_obsoleto": false,
       "nombre": "editar_titulos",
       "resumen": "Renombra títulos existentes y los normaliza a Heading1/Heading2."
     },
     {
+      "alias_obsoletos": [
+        "run_xpath"
+      ],
+      "archivo": "ejecutar_xpath.json",
+      "nombre": "ejecutar_xpath",
+      "resumen": "Ejecuta una expresión XPath arbitraria sobre el document.xml y devuelve"
+    },
+    {
       "archivo": "ensamblar_documento_maestro.json",
-      "es_alias_obsoleto": false,
       "nombre": "ensamblar_documento_maestro",
       "resumen": "Ensambla quirúrgicamente una plantilla maestra con portada institucional y cuerpo completo:"
     },
     {
+      "alias_obsoletos": [
+        "pro_write_document"
+      ],
+      "archivo": "escribir_documento.json",
+      "nombre": "escribir_documento",
+      "resumen": "Write or modify documents with full formatting support."
+    },
+    {
       "archivo": "exportar_a_markdown.json",
-      "es_alias_obsoleto": false,
       "nombre": "exportar_a_markdown",
       "resumen": "Convierte un documento .docx a formato Markdown usando el motor MarkItDown,"
     },
     {
-      "archivo": "extract_relationships.json",
-      "es_alias_obsoleto": false,
-      "nombre": "extract_relationships",
-      "resumen": "Extrae un grafo relacional de personas, organizaciones, fechas, leyes y conceptos clave"
-    },
-    {
-      "archivo": "extract_selective.json",
-      "es_alias_obsoleto": false,
-      "nombre": "extract_selective",
-      "resumen": "Extrae selectivamente del documento la información solicitada sin devolver todo el texto completo."
-    },
-    {
-      "archivo": "extract_timeline.json",
-      "es_alias_obsoleto": false,
-      "nombre": "extract_timeline",
+      "alias_obsoletos": [
+        "extract_timeline"
+      ],
+      "archivo": "extraer_linea_tiempo.json",
+      "nombre": "extraer_linea_tiempo",
       "resumen": "Extrae todos los eventos con fecha de un documento de forma estructurada y los ordena cronológicamente."
     },
     {
-      "archivo": "generate_action_items.json",
-      "es_alias_obsoleto": false,
-      "nombre": "generate_action_items",
+      "alias_obsoletos": [
+        "extract_relationships"
+      ],
+      "archivo": "extraer_relaciones.json",
+      "nombre": "extraer_relaciones",
+      "resumen": "Extrae un grafo relacional de personas, organizaciones, fechas, leyes y conceptos clave"
+    },
+    {
+      "alias_obsoletos": [
+        "extract_selective"
+      ],
+      "archivo": "extraer_selectivo.json",
+      "nombre": "extraer_selectivo",
+      "resumen": "Extrae selectivamente del documento la información solicitada sin devolver todo el texto completo."
+    },
+    {
+      "alias_obsoletos": [
+        "smart_merge"
+      ],
+      "archivo": "fusion_inteligente.json",
+      "nombre": "fusion_inteligente",
+      "resumen": "Fusiona el contenido e información clave de múltiples documentos relacionados eliminando duplicidades"
+    },
+    {
+      "alias_obsoletos": [
+        "generate_action_items"
+      ],
+      "archivo": "generar_acciones.json",
+      "nombre": "generar_acciones",
       "resumen": "Extrae tareas accionables detalladas del documento con responsables implícitos y plazos inferidos."
     },
     {
-      "archivo": "generate_qa_pairs.json",
-      "es_alias_obsoleto": false,
-      "nombre": "generate_qa_pairs",
+      "alias_obsoletos": [
+        "generate_qa_pairs"
+      ],
+      "archivo": "generar_pares_pregunta_respuesta.json",
+      "nombre": "generar_pares_pregunta_respuesta",
       "resumen": "Genera de forma automática pares estructurados de Preguntas y Respuestas esperadas sobre el"
     },
     {
-      "archivo": "generate_rubric.json",
-      "es_alias_obsoleto": false,
-      "nombre": "generate_rubric",
-      "resumen": "Crea una tabla estructurada de rúbrica de evaluación con criterios, niveles de desempeño"
-    },
-    {
-      "archivo": "generate_summary.json",
-      "es_alias_obsoleto": false,
-      "nombre": "generate_summary",
+      "alias_obsoletos": [
+        "generate_summary"
+      ],
+      "archivo": "generar_resumen.json",
+      "nombre": "generar_resumen",
       "resumen": "Genera un resumen inteligente y adaptado al tipo solicitado en español para un documento largo."
     },
     {
+      "alias_obsoletos": [
+        "generate_rubric"
+      ],
+      "archivo": "generar_rubrica.json",
+      "nombre": "generar_rubrica",
+      "resumen": "Crea una tabla estructurada de rúbrica de evaluación con criterios, niveles de desempeño"
+    },
+    {
       "archivo": "gestionar_bloques.json",
-      "es_alias_obsoleto": false,
       "nombre": "gestionar_bloques",
       "resumen": "Mueve o elimina bloques contiguos de párrafos identificados por su texto."
     },
     {
       "archivo": "gestionar_tablas.json",
-      "es_alias_obsoleto": false,
       "nombre": "gestionar_tablas",
       "resumen": "Gestiona tablas existentes sin recrear el documento: reemplaza una tabla completa,"
     },
     {
-      "archivo": "get_document_outline.json",
-      "es_alias_obsoleto": false,
-      "nombre": "get_document_outline",
-      "resumen": "Devuelve un indice ligero (encabezados, diapositivas, hojas o paginas) con su linea o indice."
-    },
-    {
-      "archivo": "inject_apa_structure.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inject_apa_structure",
-      "resumen": "Inyecta un bloque de estructura APA 7ª (encabezado, párrafo, etiqueta de figura,"
-    },
-    {
-      "archivo": "inject_toc.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inject_toc",
-      "resumen": "Inyecta una Tabla de Contenido (TOC) nativa de Word en el documento."
-    },
-    {
       "archivo": "insertar_bloques.json",
-      "es_alias_obsoleto": false,
       "nombre": "insertar_bloques",
       "resumen": "Inserta varios bloques estructurados en una sola operación atómica."
     },
     {
       "archivo": "insertar_parrafo_clonado.json",
-      "es_alias_obsoleto": false,
       "nombre": "insertar_parrafo_clonado",
       "resumen": "Crea un nuevo párrafo clonando exactamente las propiedades (pPr: viñeta, sangría,"
     },
     {
       "archivo": "insertar_tabla_apa.json",
-      "es_alias_obsoleto": false,
       "nombre": "insertar_tabla_apa",
       "resumen": "Inserta una tabla con formato APA 7 (tres líneas horizontales, sin mallas verticales),"
     },
     {
-      "archivo": "inspect_excel_cells.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inspect_excel_cells",
-      "resumen": "Inspecciona en profundidad un rango de celdas o filas de una hoja de calculo:"
-    },
-    {
-      "archivo": "inspect_excel_sheets.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inspect_excel_sheets",
-      "resumen": "Inspecciona la totalidad de hojas de un libro Excel:"
-    },
-    {
-      "archivo": "inspect_images.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inspect_images",
-      "resumen": "Escanea el documento y extrae todas las imágenes referenciadas en el XML."
-    },
-    {
-      "archivo": "inspect_xml_tree.json",
-      "es_alias_obsoleto": false,
-      "nombre": "inspect_xml_tree",
+      "alias_obsoletos": [
+        "inspect_xml_tree"
+      ],
+      "archivo": "inspeccionar_arbol_xml.json",
+      "nombre": "inspeccionar_arbol_xml",
       "resumen": "Devuelve mapa estructural del .docx (paraId, estilo, texto y opcionalmente runs/XPath)."
     },
     {
-      "archivo": "list_apa_templates.json",
-      "es_alias_obsoleto": false,
-      "nombre": "list_apa_templates",
+      "alias_obsoletos": [
+        "inspect_excel_cells"
+      ],
+      "archivo": "inspeccionar_celdas_excel.json",
+      "nombre": "inspeccionar_celdas_excel",
+      "resumen": "Inspecciona en profundidad un rango de celdas o filas de una hoja de calculo:"
+    },
+    {
+      "alias_obsoletos": [
+        "inspect_excel_sheets"
+      ],
+      "archivo": "inspeccionar_hojas_excel.json",
+      "nombre": "inspeccionar_hojas_excel",
+      "resumen": "Inspecciona la totalidad de hojas de un libro Excel:"
+    },
+    {
+      "alias_obsoletos": [
+        "inspect_images"
+      ],
+      "archivo": "inspeccionar_imagenes.json",
+      "nombre": "inspeccionar_imagenes",
+      "resumen": "Escanea el documento y extrae todas las imágenes referenciadas en el XML."
+    },
+    {
+      "alias_obsoletos": [
+        "inject_apa_structure"
+      ],
+      "archivo": "inyectar_estructura_apa.json",
+      "nombre": "inyectar_estructura_apa",
+      "resumen": "Inyecta un bloque de estructura APA 7ª (encabezado, párrafo, etiqueta de figura,"
+    },
+    {
+      "alias_obsoletos": [
+        "surgical_inject_image"
+      ],
+      "archivo": "inyectar_imagen.json",
+      "nombre": "inyectar_imagen",
+      "resumen": "Inyecta una imagen completamente nueva en el párrafo especificado."
+    },
+    {
+      "alias_obsoletos": [
+        "inject_toc"
+      ],
+      "archivo": "inyectar_tabla_contenido.json",
+      "nombre": "inyectar_tabla_contenido",
+      "resumen": "Inyecta una Tabla de Contenido (TOC) nativa de Word en el documento."
+    },
+    {
+      "alias_obsoletos": [
+        "surgical_inject_excel_table"
+      ],
+      "archivo": "inyectar_tabla_excel.json",
+      "nombre": "inyectar_tabla_excel",
+      "resumen": "Inyecta una tabla o conjunto de datos estructurados en una hoja de calculo,"
+    },
+    {
+      "alias_obsoletos": [
+        "pro_read_document"
+      ],
+      "archivo": "leer_documento.json",
+      "nombre": "leer_documento",
+      "resumen": "Lee un documento completo, por rango de lineas numeradas, por busqueda acotada o solo su indice."
+    },
+    {
+      "alias_obsoletos": [
+        "list_apa_templates"
+      ],
+      "archivo": "listar_plantillas_apa.json",
+      "nombre": "listar_plantillas_apa",
       "resumen": "Devuelve el catálogo completo de plantillas APA 7ª disponibles"
     },
     {
-      "archivo": "lote_quirurgico.json",
-      "es_alias_obsoleto": false,
-      "nombre": "lote_quirurgico",
-      "resumen": "Ejecuta un conjunto atómico de reemplazos e inserciones en memoria."
+      "alias_obsoletos": [
+        "batch_normalize_styles"
+      ],
+      "archivo": "normalizar_estilos_lote.json",
+      "nombre": "normalizar_estilos_lote",
+      "resumen": "Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada."
     },
     {
       "archivo": "normalizar_evidencia_academica.json",
-      "es_alias_obsoleto": false,
       "nombre": "normalizar_evidencia_academica",
       "resumen": "Normaliza de forma integral una evidencia académica según estándares TecNM y APA 7:"
     },
     {
-      "archivo": "ocr_quality_score.json",
-      "es_alias_obsoleto": false,
-      "nombre": "ocr_quality_score",
-      "resumen": "Evalúa la calidad del texto extraído en busca de artefactos de OCR corruptos,"
+      "alias_obsoletos": [
+        "get_document_outline"
+      ],
+      "archivo": "obtener_esquema_documento.json",
+      "nombre": "obtener_esquema_documento",
+      "resumen": "Devuelve un indice ligero (encabezados, diapositivas, hojas o paginas) con su linea o indice."
     },
     {
-      "archivo": "pptx_compile_from_svg.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_compile_from_svg",
-      "resumen": "Compila un conjunto de diapositivas disenadas en SVG a una presentacion PowerPoint editable"
-    },
-    {
-      "archivo": "pptx_inject_image.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_inject_image",
-      "resumen": "Inyecta una imagen o grafica con coordenadas metricas exactas en una diapositiva especifica."
-    },
-    {
-      "archivo": "pptx_inspect_slides.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_inspect_slides",
-      "resumen": "Inspecciona diapositivas de un .pptx devolviendo formas, tablas, notas y coordenadas en cm."
-    },
-    {
-      "archivo": "pptx_render_latex.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_render_latex",
-      "resumen": "Renderiza una ecuacion matematica en sintaxis LaTeX a una imagen PNG de alta definicion (300 DPI)"
-    },
-    {
-      "archivo": "pptx_surgical_replace.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_surgical_replace",
-      "resumen": "Reemplaza texto en formas o tablas de un .pptx preservando el formato de runs."
-    },
-    {
-      "archivo": "pptx_to_markdown.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_to_markdown",
+      "alias_obsoletos": [
+        "pptx_to_markdown"
+      ],
+      "archivo": "pptx_a_markdown.json",
+      "nombre": "pptx_a_markdown",
       "resumen": "Extrae el contenido completo de una presentacion PPTX a Markdown estructurado,"
     },
     {
-      "archivo": "pptx_to_svg.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pptx_to_svg",
+      "alias_obsoletos": [
+        "pptx_to_svg"
+      ],
+      "archivo": "pptx_a_svg.json",
+      "nombre": "pptx_a_svg",
       "resumen": "Convierte una presentacion PPTX en una coleccion de archivos SVG individuales"
     },
     {
-      "archivo": "pro_encrypt_document.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pro_encrypt_document",
-      "resumen": "Encrypt documents with AES-256 and PBKDF2."
+      "alias_obsoletos": [
+        "pptx_compile_from_svg"
+      ],
+      "archivo": "pptx_compilar_desde_svg.json",
+      "nombre": "pptx_compilar_desde_svg",
+      "resumen": "Compila un conjunto de diapositivas disenadas en SVG a una presentacion PowerPoint editable"
     },
     {
-      "archivo": "pro_read_document.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pro_read_document",
-      "resumen": "Lee un documento completo, por rango de lineas numeradas, por busqueda acotada o solo su indice."
+      "alias_obsoletos": [
+        "pptx_inspect_slides"
+      ],
+      "archivo": "pptx_inspeccionar_diapositivas.json",
+      "nombre": "pptx_inspeccionar_diapositivas",
+      "resumen": "Inspecciona diapositivas de un .pptx devolviendo formas, tablas, notas y coordenadas en cm."
     },
     {
-      "archivo": "pro_transform_document.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pro_transform_document",
-      "resumen": "Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD."
+      "alias_obsoletos": [
+        "pptx_inject_image"
+      ],
+      "archivo": "pptx_inyectar_imagen.json",
+      "nombre": "pptx_inyectar_imagen",
+      "resumen": "Inyecta una imagen o grafica con coordenadas metricas exactas en una diapositiva especifica."
     },
     {
-      "archivo": "pro_write_document.json",
-      "es_alias_obsoleto": false,
-      "nombre": "pro_write_document",
-      "resumen": "Write or modify documents with full formatting support."
+      "alias_obsoletos": [
+        "pptx_surgical_replace"
+      ],
+      "archivo": "pptx_reemplazar_texto.json",
+      "nombre": "pptx_reemplazar_texto",
+      "resumen": "Reemplaza texto en formas o tablas de un .pptx preservando el formato de runs."
+    },
+    {
+      "alias_obsoletos": [
+        "pptx_render_latex"
+      ],
+      "archivo": "pptx_renderizar_latex.json",
+      "nombre": "pptx_renderizar_latex",
+      "resumen": "Renderiza una ecuacion matematica en sintaxis LaTeX a una imagen PNG de alta definicion (300 DPI)"
+    },
+    {
+      "alias_obsoletos": [
+        "batch_process"
+      ],
+      "archivo": "procesar_lote.json",
+      "nombre": "procesar_lote",
+      "resumen": "Procesa por lotes todos los documentos de una carpeta aplicando una acción específica"
+    },
+    {
+      "alias_obsoletos": [
+        "ocr_quality_score"
+      ],
+      "archivo": "puntuar_calidad_ocr.json",
+      "nombre": "puntuar_calidad_ocr",
+      "resumen": "Evalúa la calidad del texto extraído en busca de artefactos de OCR corruptos,"
     },
     {
       "archivo": "reconstruir_indice.json",
-      "es_alias_obsoleto": false,
       "nombre": "reconstruir_indice",
       "resumen": "Reconstruye las entradas cacheadas del campo TOC a partir de los títulos"
     },
     {
-      "archivo": "run_xpath.json",
-      "es_alias_obsoleto": false,
-      "nombre": "run_xpath",
-      "resumen": "Ejecuta una expresión XPath arbitraria sobre el document.xml y devuelve"
-    },
-    {
-      "archivo": "search_in_doc.json",
-      "es_alias_obsoleto": false,
-      "nombre": "search_in_doc",
-      "resumen": "Busca texto en un documento y devuelve coincidencias numeradas con contexto acotado."
-    },
-    {
-      "archivo": "smart_merge.json",
-      "es_alias_obsoleto": false,
-      "nombre": "smart_merge",
-      "resumen": "Fusiona el contenido e información clave de múltiples documentos relacionados eliminando duplicidades"
-    },
-    {
-      "archivo": "surgical_inject_excel_table.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_inject_excel_table",
-      "resumen": "Inyecta una tabla o conjunto de datos estructurados en una hoja de calculo,"
-    },
-    {
-      "archivo": "surgical_inject_image.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_inject_image",
-      "resumen": "Inyecta una imagen completamente nueva en el párrafo especificado."
-    },
-    {
-      "archivo": "surgical_replace.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_replace",
-      "resumen": "Reemplaza texto en nodos <w:t> preservando el formato <w:rPr> y hace commit automatico."
-    },
-    {
-      "archivo": "surgical_replace_excel_cell.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_replace_excel_cell",
+      "alias_obsoletos": [
+        "surgical_replace_excel_cell"
+      ],
+      "archivo": "reemplazar_celda_excel.json",
+      "nombre": "reemplazar_celda_excel",
       "resumen": "Modifica atomicamente una celda en una hoja de Excel garantizando el principio"
     },
     {
-      "archivo": "surgical_replace_image.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_replace_image",
+      "alias_obsoletos": [
+        "surgical_replace_image"
+      ],
+      "archivo": "reemplazar_imagen.json",
+      "nombre": "reemplazar_imagen",
       "resumen": "Reemplaza físicamente una imagen dentro del paquete DOCX."
     },
     {
-      "archivo": "surgical_search_replace_excel.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_search_replace_excel",
-      "resumen": "Busca y reemplaza cadenas de texto en las celdas de una o todas las hojas del libro,"
+      "alias_obsoletos": [
+        "surgical_replace"
+      ],
+      "archivo": "reemplazar_texto.json",
+      "nombre": "reemplazar_texto",
+      "resumen": "Reemplaza texto en nodos <w:t> preservando el formato <w:rPr> y hace commit automatico."
     },
     {
-      "archivo": "surgical_style_edit.json",
-      "es_alias_obsoleto": false,
-      "nombre": "surgical_style_edit",
-      "resumen": "Inyecta o modifica propiedades de estilo avanzadas (OOXML) directamente en el"
+      "alias_obsoletos": [
+        "lote_quirurgico"
+      ],
+      "archivo": "reemplazar_texto_lote.json",
+      "nombre": "reemplazar_texto_lote",
+      "resumen": "Ejecuta un conjunto atómico de reemplazos e inserciones en memoria."
     },
     {
-      "archivo": "validate_structure.json",
-      "es_alias_obsoleto": false,
-      "nombre": "validate_structure",
+      "alias_obsoletos": [
+        "cross_reference"
+      ],
+      "archivo": "referencia_cruzada.json",
+      "nombre": "referencia_cruzada",
+      "resumen": "Mapea referencias y relaciones implícitas o explícitas entre un conjunto de documentos."
+    },
+    {
+      "alias_obsoletos": [
+        "version_tracking"
+      ],
+      "archivo": "seguimiento_versiones.json",
+      "nombre": "seguimiento_versiones",
+      "resumen": "Identifica de forma conceptual los cambios, adiciones, eliminaciones o reformulaciones"
+    },
+    {
+      "alias_obsoletos": [
+        "pro_transform_document"
+      ],
+      "archivo": "transformar_documento.json",
+      "nombre": "transformar_documento",
+      "resumen": "Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD."
+    },
+    {
+      "alias_obsoletos": [
+        "validate_structure"
+      ],
+      "archivo": "validar_estructura.json",
+      "nombre": "validar_estructura",
       "resumen": "Valida la estructura formal del documento, reportando errores estructurales graves,"
     },
     {
-      "archivo": "version_tracking.json",
-      "es_alias_obsoleto": false,
-      "nombre": "version_tracking",
-      "resumen": "Identifica de forma conceptual los cambios, adiciones, eliminaciones o reformulaciones"
+      "alias_obsoletos": [
+        "completeness_check"
+      ],
+      "archivo": "verificar_completitud.json",
+      "nombre": "verificar_completitud",
+      "resumen": "Analiza si el documento contiene un listado específico de secciones requeridas,"
     }
   ],
-  "total_alias_obsoletos": 0,
-  "total_herramientas": 61,
+  "total_alias_obsoletos": 51,
   "total_principales": 61
 }

@@ -1,0 +1,44 @@
+{
+  "description": "Devuelve mapa estructural del .docx (paraId, estilo, texto y opcionalmente runs/XPath).",
+  "name": "inspeccionar_arbol_xml",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "lightweight": {
+        "default": false,
+        "title": "Lightweight",
+        "type": "boolean"
+      },
+      "max_paragraphs": {
+        "default": 100,
+        "title": "Max Paragraphs",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "style_filter": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Style Filter"
+      }
+    },
+    "required": [
+      "docx_path"
+    ],
+    "title": "inspeccionar_arbol_xmlArguments",
+    "type": "object"
+  }
+}

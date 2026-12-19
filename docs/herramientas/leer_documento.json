@@ -1,0 +1,73 @@
+{
+  "description": "Lee un documento completo, por rango de lineas numeradas, por busqueda acotada o solo su indice.",
+  "name": "leer_documento",
+  "parameters": {
+    "properties": {
+      "end_line": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "End Line"
+      },
+      "extract_type": {
+        "default": "full_text",
+        "title": "Extract Type",
+        "type": "string"
+      },
+      "file_path": {
+        "title": "File Path",
+        "type": "string"
+      },
+      "limit": {
+        "default": 8000,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "outline_only": {
+        "default": false,
+        "title": "Outline Only",
+        "type": "boolean"
+      },
+      "search_query": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Search Query"
+      },
+      "start_line": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Start Line"
+      }
+    },
+    "required": [
+      "file_path"
+    ],
+    "title": "leer_documentoArguments",
+    "type": "object"
+  }
+}

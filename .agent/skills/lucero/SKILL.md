@@ -7,7 +7,7 @@ description: Guia maestra para LUCERO — servidor MCP de edicion OOXML a nivel 
 
 **Entorno virtual recomendado:** `.venv` con `uv` (Python 3.11+)
 **Autor:** AldraAV
-**Entrypoint MCP:** `python -m src.server` (comando instalado: `aldradoc`, pasara a `lucero` en v1.1.0)
+**Entrypoint MCP:** `python -m lucero.servidor` (comando instalado: `lucero`)
 **Skill oficial en el repositorio:** [`.agent/skills/lucero/SKILL.md`](SKILL.md)
 
 ## Documentacion Normativa y Enlaces Relativos

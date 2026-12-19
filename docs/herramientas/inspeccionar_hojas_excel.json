@@ -1,0 +1,17 @@
+{
+  "description": "Inspecciona la totalidad de hojas de un libro Excel:\n    nombre, visibilidad, dimensiones, total de filas y columnas con datos, tablas y celdas combinadas.",
+  "name": "inspeccionar_hojas_excel",
+  "parameters": {
+    "properties": {
+      "excel_path": {
+        "title": "Excel Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "excel_path"
+    ],
+    "title": "inspeccionar_hojas_excelArguments",
+    "type": "object"
+  }
+}

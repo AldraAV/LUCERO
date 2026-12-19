@@ -290,3 +290,28 @@ def test_e2e_surgical_inject_image(docx_mcp: Path, tmp_path: Path) -> None:
     assert "success: true" in res.lower() or '"success": true' in res.lower()
     assert salida.exists()
     assert salida.stat().st_size > 0
+
+
+def test_herramientas_espanol_y_alias_obsoletos_registrados(docx_mcp: Path) -> None:
+    """Verifica que las 61 herramientas principales en espanol y sus alias legados esten registrados."""
+    from lucero.servidor import (
+        ALIAS_HERRAMIENTAS_OBSOLETAS,
+        inspeccionar_arbol_xml,
+        mcp,
+    )
+
+    registradas = mcp._tool_manager._tools  # noqa: SLF001
+    principales = [n for n in registradas if n not in ALIAS_HERRAMIENTAS_OBSOLETAS]
+    assert len(principales) == 61
+    assert len(ALIAS_HERRAMIENTAS_OBSOLETAS) == 51
+
+    for legado, (nuevo, _fn) in ALIAS_HERRAMIENTAS_OBSOLETAS.items():
+        assert nuevo in registradas, f"Falta herramienta principal en espanol: {nuevo}"
+        assert legado in registradas, f"Falta alias de compatibilidad: {legado}"
+        desc_legado = registradas[legado].description or ""
+        assert desc_legado.startswith("[OBSOLETO]")
+
+    # Mismo resultado llamando por nombre nuevo en espanol y por alias legado
+    res_nuevo = inspeccionar_arbol_xml(str(docx_mcp), max_paragraphs=5)
+    res_viejo = inspect_xml_tree(str(docx_mcp), max_paragraphs=5)
+    assert res_nuevo == res_viejo

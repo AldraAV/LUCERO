@@ -6,7 +6,9 @@ Expone las herramientas quirúrgicas como Tools MCP usando FastMCP.
 from __future__ import annotations
 
 import json
+import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -23,8 +25,10 @@ from .motor_docx import DocxSurgeon  # noqa: E402
 from .motor_pptx import PptxSurgeon  # noqa: E402
 from .motor_xlsx import ExcelSurgeon  # noqa: E402
 from .navegador_documentos import (  # noqa: E402
-    buscar_en_documento,
-    obtener_esquema_documento,
+    buscar_en_documento as _navegar_buscar_en_documento,
+)
+from .navegador_documentos import (  # noqa: E402
+    obtener_esquema_documento as _navegar_obtener_esquema_documento,
 )
 from .optimizador_tokens import (  # noqa: E402
     generar_diff_compacto,
@@ -66,7 +70,7 @@ mcp = FastMCP(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def inspect_xml_tree(
+def inspeccionar_arbol_xml(
     docx_path: Annotated[str, "Ruta absoluta al archivo .docx"],
     max_paragraphs: Annotated[int, "Maximo de parrafos a devolver (default 100)"] = 100,
     style_filter: Annotated[str | None, "Filtrar por ID de estilo (ej. 'Heading1')"] = None,
@@ -121,7 +125,7 @@ def inspect_xml_tree(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def surgical_replace(
+def reemplazar_texto(
     docx_path: Annotated[str, "Ruta al .docx a operar"],
     target_text: Annotated[str, "Texto exacto a localizar en nodos <w:t>"],
     replacement_text: Annotated[str, "Texto de reemplazo (preserva formato)"],
@@ -170,7 +174,7 @@ def surgical_replace(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def inject_apa_structure(
+def inyectar_estructura_apa(
     docx_path: Annotated[str, "Ruta al .docx objetivo"],
     anchor_text: Annotated[str, "Texto del párrafo de anclaje para la inyección"],
     template_type: Annotated[str, (
@@ -256,7 +260,7 @@ def inject_apa_structure(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def commit_changes(
+def confirmar_cambios(
     docx_path: Annotated[str, "Ruta al .docx con cambios pendientes en memoria"],
     output_path: Annotated[str | None, "Ruta destino. None = sobreescribir el original"] = None,
 ) -> str:
@@ -329,7 +333,7 @@ def insertar_parrafo_clonado(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def lote_quirurgico(
+def reemplazar_texto_lote(
     docx_path: Annotated[str, "Ruta al .docx objetivo"],
     operaciones: Annotated[list[dict[str, Any]], (
         "Lista de operaciones ordenadas:\n"
@@ -739,7 +743,7 @@ def exportar_a_markdown(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def list_apa_templates() -> str:
+def listar_plantillas_apa() -> str:
     """
     Devuelve el catálogo completo de plantillas APA 7ª disponibles
     para inject_apa_structure, con su descripción y parámetros especiales.
@@ -765,7 +769,7 @@ _EXTRA_PARAMS: dict[str, dict] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def run_xpath(
+def ejecutar_xpath(
     docx_path: Annotated[str, "Ruta al .docx"],
     xpath_expr: Annotated[str, "Expresión XPath usando prefijos w:, w14:, r:, etc."],
 ) -> str:
@@ -814,7 +818,7 @@ def run_xpath(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def surgical_style_edit(
+def editar_estilo(
     docx_path: Annotated[str, "Ruta al .docx a operar"],
     xpath_expr: Annotated[str, "XPath exacto del párrafo (w:p) o run (w:r) a modificar"],
     properties: Annotated[dict, "JSON con propiedades a aplicar (align, size, font, bold, italic, indent_left, indent_hanging)"],
@@ -860,7 +864,7 @@ def surgical_style_edit(
 
 
 @mcp.tool()
-def edit_section_layout(
+def editar_diseno_seccion(
     file_path: Annotated[str, "Ruta al .docx"],
     margins_twips: Annotated[dict[str, int] | None, "Margenes {top, bottom, left, right} en twips"] = None,
     page_size_twips: Annotated[dict[str, int] | None, "Tamano {w, h} en twips"] = None,
@@ -887,7 +891,7 @@ def edit_section_layout(
 
 
 @mcp.tool()
-def batch_normalize_styles(
+def normalizar_estilos_lote(
     file_path: Annotated[str, "Ruta al .docx"],
     target_xpath: Annotated[str | None, "XPath de nodos w:p o w:r en document.xml"] = None,
     update_doc_defaults: Annotated[bool, "Actualiza docDefaults y Normal en word/styles.xml"] = False,
@@ -923,7 +927,7 @@ def batch_normalize_styles(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def inspect_images(
+def inspeccionar_imagenes(
     docx_path: Annotated[str, "Ruta al .docx a operar"],
 ) -> str:
     """
@@ -948,7 +952,7 @@ def inspect_images(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def surgical_replace_image(
+def reemplazar_imagen(
     docx_path: Annotated[str, "Ruta al .docx a operar"],
     r_id: Annotated[str | None, "El Relationship ID (ej. 'rId5') de la imagen a reemplazar. Puede ser None si se usa zip_target"],
     new_image_path: Annotated[str, "Ruta a la nueva imagen local"],
@@ -979,7 +983,7 @@ def surgical_replace_image(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def surgical_inject_image(
+def inyectar_imagen(
     docx_path: Annotated[str, "Ruta al .docx a operar"],
     xpath_expr: Annotated[str, "XPath exacto del párrafo (w:p) donde inyectar la imagen"],
     new_image_path: Annotated[str, "Ruta a la nueva imagen local"],
@@ -1010,7 +1014,7 @@ def surgical_inject_image(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def inject_toc(
+def inyectar_tabla_contenido(
     docx_path: Annotated[str, "Ruta al .docx donde insertar la tabla de contenido"],
     anchor_text: Annotated[str, "Texto del párrafo ancla (ej. 'INDICE' o 'Tabla de Contenido')"],
     heading_range: Annotated[str, "Rango de headings a incluir, formato 'min-max' (ej. '1-3')"] = "1-3",
@@ -1165,7 +1169,7 @@ lucero_executor = ToolExecutor()
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-async def pro_read_document(
+async def leer_documento(
     file_path: Annotated[str, "Ruta al documento (DOCX, PDF, PPTX, TXT)"],
     extract_type: Annotated[str, "Tipo: full_text, metadata, tables, all"] = "full_text",
     start_line: Annotated[int | None, "Linea inicial base 1 (opcional)"] = None,
@@ -1198,21 +1202,21 @@ async def pro_read_document(
 
 
 @mcp.tool()
-def get_document_outline(
+def obtener_esquema_documento(
     file_path: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
     max_items: Annotated[int, "Maximo de elementos estructurales a devolver"] = 100,
 ) -> str:
     """Devuelve un indice ligero (encabezados, diapositivas, hojas o paginas) con su linea o indice."""
     try:
-        esquema = obtener_esquema_documento(file_path, max_elementos=max_items)
+        esquema = _navegar_obtener_esquema_documento(file_path, max_elementos=max_items)
         return serializar_toon(esquema)
     except Exception as exc:
-        log.error("[TOOL ERROR] get_document_outline: %s", exc, exc_info=True)
+        log.error("[TOOL ERROR] obtener_esquema_documento: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
 @mcp.tool()
-def search_in_doc(
+def buscar_en_documento(
     file_path: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
     query: Annotated[str, "Texto a buscar dentro del documento"],
     context_lines: Annotated[int, "Lineas de margen superior e inferior por coincidencia"] = 2,
@@ -1220,7 +1224,7 @@ def search_in_doc(
 ) -> str:
     """Busca texto en un documento y devuelve coincidencias numeradas con contexto acotado."""
     try:
-        res = buscar_en_documento(
+        res = _navegar_buscar_en_documento(
             file_path,
             consulta=query,
             lineas_contexto=context_lines,
@@ -1228,11 +1232,11 @@ def search_in_doc(
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] search_in_doc: %s", exc, exc_info=True)
+        log.error("[TOOL ERROR] buscar_en_documento: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 @mcp.tool()
-async def pro_write_document(
+async def escribir_documento(
     file_path: Annotated[str, "Path to save document"],
     content: Annotated[str, "Content to write (Markdown syntax supported for DOCX)"],
     format: Annotated[str, "Format: docx, md, txt"] = "docx",
@@ -1253,7 +1257,7 @@ async def pro_write_document(
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
-async def pro_transform_document(
+async def transformar_documento(
     source_path: Annotated[str, "Path to source document"],
     target_format: Annotated[str, "Target format: pdf, docx, md"],
     output_path: Annotated[str | None, "Optional custom output path"] = None
@@ -1267,7 +1271,7 @@ async def pro_transform_document(
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
-async def pro_encrypt_document(
+async def cifrar_documento(
     file_path: Annotated[str, "Path to the file to encrypt"],
     password: Annotated[str, "Password for AES-256 encryption"],
     output_path: Annotated[str | None, "Optional custom output path"] = None
@@ -1281,7 +1285,7 @@ async def pro_encrypt_document(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-async def compare_documents(
+async def comparar_documentos(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas absolutas de los archivos a comparar (PDF, DOCX, TXT, MD)"],
 ) -> str:
@@ -1300,7 +1304,7 @@ async def compare_documents(
 
 
 @mcp.tool()
-async def extract_selective(
+async def extraer_selectivo(
     ctx: Context,
     document_path: Annotated[str, "Ruta absoluta al archivo a analizar (PDF, DOCX, TXT, MD)"],
     extract_type: Annotated[str, "Tipo de información a extraer: 'dates', 'tables', 'metadata', 'names' u otra específica"],
@@ -1320,7 +1324,7 @@ async def extract_selective(
 
 
 @mcp.tool()
-async def detect_conflicts(
+async def detectar_conflictos(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas absolutas a los archivos a analizar de forma cruzada"],
 ) -> str:
@@ -1339,7 +1343,7 @@ async def detect_conflicts(
 
 
 @mcp.tool()
-async def generate_summary(
+async def generar_resumen(
     ctx: Context,
     document_path: Annotated[str, "Ruta absoluta al documento a resumir"],
     summary_type: Annotated[str, "Tipo de resumen: 'executive' (resumen ejecutivo), 'detailed' (analítico) o 'bullets' (viñetas)"] = "executive",
@@ -1358,7 +1362,7 @@ async def generate_summary(
 
 
 @mcp.tool()
-async def create_checklist(
+async def crear_lista_verificacion(
     ctx: Context,
     document_path: Annotated[str, "Ruta absoluta al documento que contiene los lineamientos o directivas"],
 ) -> str:
@@ -1377,7 +1381,7 @@ async def create_checklist(
 
 
 @mcp.tool()
-async def extract_timeline(
+async def extraer_linea_tiempo(
     ctx: Context,
     document_path: Annotated[str, "Ruta absoluta al documento"],
 ) -> str:
@@ -1395,7 +1399,7 @@ async def extract_timeline(
 
 
 @mcp.tool()
-async def generate_rubric(
+async def generar_rubrica(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento de evaluación o guías"],
 ) -> str:
@@ -1414,7 +1418,7 @@ async def generate_rubric(
 
 
 @mcp.tool()
-async def smart_merge(
+async def fusion_inteligente(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas de documentos a fusionar"],
 ) -> str:
@@ -1433,7 +1437,7 @@ async def smart_merge(
 
 
 @mcp.tool()
-async def validate_structure(
+async def validar_estructura(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento a validar"],
 ) -> str:
@@ -1452,7 +1456,7 @@ async def validate_structure(
 
 
 @mcp.tool()
-async def ocr_quality_score(
+async def puntuar_calidad_ocr(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento digitalizado o con OCR"],
 ) -> str:
@@ -1471,7 +1475,7 @@ async def ocr_quality_score(
 
 
 @mcp.tool()
-async def cross_reference(
+async def referencia_cruzada(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas de los documentos a mapear"],
 ) -> str:
@@ -1490,7 +1494,7 @@ async def cross_reference(
 
 
 @mcp.tool()
-async def completeness_check(
+async def verificar_completitud(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento a auditar"],
     expected_sections: Annotated[list[str], "Lista de secciones obligatorias a buscar (ej: ['Antecedentes', 'Presupuesto'])"],
@@ -1510,7 +1514,7 @@ async def completeness_check(
 
 
 @mcp.tool()
-async def batch_process(
+async def procesar_lote(
     ctx: Context,
     folder_path: Annotated[str, "Ruta absoluta a la carpeta con documentos"],
     action: Annotated[str, "Operación a realizar: 'resumen', 'cronograma' o 'calidad'"],
@@ -1531,7 +1535,7 @@ async def batch_process(
 
 
 @mcp.tool()
-async def version_tracking(
+async def seguimiento_versiones(
     ctx: Context,
     document_path_1: Annotated[str, "Ruta al documento de la versión anterior"],
     document_path_2: Annotated[str, "Ruta al documento de la versión actual"],
@@ -1551,7 +1555,7 @@ async def version_tracking(
 
 
 @mcp.tool()
-async def create_index(
+async def crear_indice(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento"],
 ) -> str:
@@ -1569,7 +1573,7 @@ async def create_index(
 
 
 @mcp.tool()
-async def extract_relationships(
+async def extraer_relaciones(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas de documentos"],
 ) -> str:
@@ -1588,7 +1592,7 @@ async def extract_relationships(
 
 
 @mcp.tool()
-async def generate_qa_pairs(
+async def generar_pares_pregunta_respuesta(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento"],
 ) -> str:
@@ -1607,7 +1611,7 @@ async def generate_qa_pairs(
 
 
 @mcp.tool()
-async def create_executive_brief(
+async def crear_resumen_ejecutivo(
     ctx: Context,
     document_paths: Annotated[list[str], "Lista de rutas de expedientes o documentos"],
 ) -> str:
@@ -1626,7 +1630,7 @@ async def create_executive_brief(
 
 
 @mcp.tool()
-async def generate_action_items(
+async def generar_acciones(
     ctx: Context,
     document_path: Annotated[str, "Ruta al documento"],
 ) -> str:
@@ -1648,7 +1652,7 @@ async def generate_action_items(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def pptx_inspect_slides(
+def pptx_inspeccionar_diapositivas(
     pptx_path: Annotated[str, "Ruta absoluta al archivo .pptx a inspeccionar"],
     offset: Annotated[int, "Indice de diapositiva inicial (base 0) para paginacion"] = 0,
     limit: Annotated[int, "Maximo de diapositivas a devolver por llamada"] = 20,
@@ -1677,7 +1681,7 @@ def pptx_inspect_slides(
 
 
 @mcp.tool()
-def pptx_surgical_replace(
+def pptx_reemplazar_texto(
     pptx_path: Annotated[str, "Ruta al archivo .pptx"],
     search_text: Annotated[str, "Texto exacto a buscar en formas o celdas de tabla"],
     replace_text: Annotated[str, "Nuevo texto que reemplazara al objetivo"],
@@ -1709,7 +1713,7 @@ def pptx_surgical_replace(
 
 
 @mcp.tool()
-def pptx_inject_image(
+def pptx_inyectar_imagen(
     pptx_path: Annotated[str, "Ruta al archivo .pptx"],
     slide_index: Annotated[int, "Indice de la diapositiva (base 1)"],
     image_path: Annotated[str, "Ruta absoluta de la imagen a insertar"],
@@ -1745,7 +1749,7 @@ def pptx_inject_image(
 
 
 @mcp.tool()
-def pptx_render_latex(
+def pptx_renderizar_latex(
     formula_latex: Annotated[str, "Expresion matematica en sintaxis LaTeX"],
     output_png: Annotated[str, "Ruta del archivo PNG resultante"],
     dpi: Annotated[int, "Resolucion en puntos por pulgada (default 300)"] = 300,
@@ -1774,7 +1778,7 @@ def pptx_render_latex(
 
 
 @mcp.tool()
-def pptx_compile_from_svg(
+def pptx_compilar_desde_svg(
     svg_paths: Annotated[list[str], "Lista de rutas de diapositivas en formato SVG"],
     output_pptx: Annotated[str, "Ruta de la presentacion .pptx a generar"],
     canvas_format: Annotated[str, "Formato de lienzo (default 'ppt169')"] = "ppt169",
@@ -1805,7 +1809,7 @@ def pptx_compile_from_svg(
 
 
 @mcp.tool()
-def pptx_to_markdown(
+def pptx_a_markdown(
     pptx_path: Annotated[str, "Ruta al archivo .pptx"],
     output_md: Annotated[str | None, "Ruta opcional para guardar el Markdown"] = None,
 ) -> str:
@@ -1829,7 +1833,7 @@ def pptx_to_markdown(
 
 
 @mcp.tool()
-def pptx_to_svg(
+def pptx_a_svg(
     pptx_path: Annotated[str, "Ruta al archivo .pptx"],
     output_dir: Annotated[str, "Carpeta donde se guardaran los archivos SVG de cada diapositiva"],
 ) -> str:
@@ -1847,7 +1851,7 @@ def pptx_to_svg(
 
 
 @mcp.tool()
-def inspect_excel_sheets(
+def inspeccionar_hojas_excel(
     excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
 ) -> str:
     """
@@ -1864,7 +1868,7 @@ def inspect_excel_sheets(
 
 
 @mcp.tool()
-def inspect_excel_cells(
+def inspeccionar_celdas_excel(
     excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
     sheet_name: Annotated[str | None, "Nombre de la hoja a inspeccionar (opcional, por defecto activa)"] = None,
     cell_range: Annotated[str | None, "Rango de celdas matricial (ej. 'A1:M60', opcional)"] = None,
@@ -1884,7 +1888,7 @@ def inspect_excel_cells(
 
 
 @mcp.tool()
-def surgical_replace_excel_cell(
+def reemplazar_celda_excel(
     excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
     coordinate: Annotated[str, "Coordenada de la celda a reemplazar (ej. 'C14')"],
     new_value: Annotated[str, "Nuevo valor a asignar"],
@@ -1906,7 +1910,7 @@ def surgical_replace_excel_cell(
 
 
 @mcp.tool()
-def surgical_inject_excel_table(
+def inyectar_tabla_excel(
     excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
     start_cell: Annotated[str, "Coordenada superior izquierda donde iniciara la tabla (ej. 'A1')"],
     headers: Annotated[list[str], "Lista de encabezados de la tabla"],
@@ -1932,7 +1936,7 @@ def surgical_inject_excel_table(
 
 
 @mcp.tool()
-def surgical_search_replace_excel(
+def buscar_reemplazar_excel(
     excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
     search_text: Annotated[str, "Texto o cadena a buscar"],
     replace_text: Annotated[str, "Texto de reemplazo"],
@@ -2015,12 +2019,146 @@ def normalizar_evidencia_academica(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# COMPATIBILIDAD RETROACTIVA (v1.1.0): ALIAS OBSOLETOS EN INGLES
+# Se retiran en v2.0.0. Pueden desactivarse con LUCERO_SIN_ALIAS_LEGADOS=1.
+# ─────────────────────────────────────────────────────────────────────────────
+
+inspect_xml_tree = inspeccionar_arbol_xml
+surgical_replace = reemplazar_texto
+lote_quirurgico = reemplazar_texto_lote
+inject_apa_structure = inyectar_estructura_apa
+commit_changes = confirmar_cambios
+list_apa_templates = listar_plantillas_apa
+run_xpath = ejecutar_xpath
+surgical_style_edit = editar_estilo
+edit_section_layout = editar_diseno_seccion
+batch_normalize_styles = normalizar_estilos_lote
+inspect_images = inspeccionar_imagenes
+surgical_replace_image = reemplazar_imagen
+surgical_inject_image = inyectar_imagen
+inject_toc = inyectar_tabla_contenido
+pro_read_document = leer_documento
+pro_write_document = escribir_documento
+pro_transform_document = transformar_documento
+pro_encrypt_document = cifrar_documento
+get_document_outline = obtener_esquema_documento
+search_in_doc = buscar_en_documento
+compare_documents = comparar_documentos
+extract_selective = extraer_selectivo
+detect_conflicts = detectar_conflictos
+smart_merge = fusion_inteligente
+validate_structure = validar_estructura
+ocr_quality_score = puntuar_calidad_ocr
+cross_reference = referencia_cruzada
+completeness_check = verificar_completitud
+batch_process = procesar_lote
+version_tracking = seguimiento_versiones
+create_index = crear_indice
+extract_relationships = extraer_relaciones
+extract_timeline = extraer_linea_tiempo
+generate_summary = generar_resumen
+generate_qa_pairs = generar_pares_pregunta_respuesta
+generate_rubric = generar_rubrica
+generate_action_items = generar_acciones
+create_checklist = crear_lista_verificacion
+create_executive_brief = crear_resumen_ejecutivo
+pptx_inspect_slides = pptx_inspeccionar_diapositivas
+pptx_surgical_replace = pptx_reemplazar_texto
+pptx_inject_image = pptx_inyectar_imagen
+pptx_render_latex = pptx_renderizar_latex
+pptx_compile_from_svg = pptx_compilar_desde_svg
+pptx_to_markdown = pptx_a_markdown
+pptx_to_svg = pptx_a_svg
+inspect_excel_sheets = inspeccionar_hojas_excel
+inspect_excel_cells = inspeccionar_celdas_excel
+surgical_replace_excel_cell = reemplazar_celda_excel
+surgical_inject_excel_table = inyectar_tabla_excel
+surgical_search_replace_excel = buscar_reemplazar_excel
+
+ALIAS_HERRAMIENTAS_OBSOLETAS: dict[str, tuple[str, Callable[..., Any]]] = {
+    "inspect_xml_tree": ("inspeccionar_arbol_xml", inspeccionar_arbol_xml),
+    "surgical_replace": ("reemplazar_texto", reemplazar_texto),
+    "lote_quirurgico": ("reemplazar_texto_lote", reemplazar_texto_lote),
+    "inject_apa_structure": ("inyectar_estructura_apa", inyectar_estructura_apa),
+    "commit_changes": ("confirmar_cambios", confirmar_cambios),
+    "list_apa_templates": ("listar_plantillas_apa", listar_plantillas_apa),
+    "run_xpath": ("ejecutar_xpath", ejecutar_xpath),
+    "surgical_style_edit": ("editar_estilo", editar_estilo),
+    "edit_section_layout": ("editar_diseno_seccion", editar_diseno_seccion),
+    "batch_normalize_styles": ("normalizar_estilos_lote", normalizar_estilos_lote),
+    "inspect_images": ("inspeccionar_imagenes", inspeccionar_imagenes),
+    "surgical_replace_image": ("reemplazar_imagen", reemplazar_imagen),
+    "surgical_inject_image": ("inyectar_imagen", inyectar_imagen),
+    "inject_toc": ("inyectar_tabla_contenido", inyectar_tabla_contenido),
+    "pro_read_document": ("leer_documento", leer_documento),
+    "pro_write_document": ("escribir_documento", escribir_documento),
+    "pro_transform_document": ("transformar_documento", transformar_documento),
+    "pro_encrypt_document": ("cifrar_documento", cifrar_documento),
+    "get_document_outline": ("obtener_esquema_documento", obtener_esquema_documento),
+    "search_in_doc": ("buscar_en_documento", buscar_en_documento),
+    "compare_documents": ("comparar_documentos", comparar_documentos),
+    "extract_selective": ("extraer_selectivo", extraer_selectivo),
+    "detect_conflicts": ("detectar_conflictos", detectar_conflictos),
+    "smart_merge": ("fusion_inteligente", fusion_inteligente),
+    "validate_structure": ("validar_estructura", validar_estructura),
+    "ocr_quality_score": ("puntuar_calidad_ocr", puntuar_calidad_ocr),
+    "cross_reference": ("referencia_cruzada", referencia_cruzada),
+    "completeness_check": ("verificar_completitud", verificar_completitud),
+    "batch_process": ("procesar_lote", procesar_lote),
+    "version_tracking": ("seguimiento_versiones", seguimiento_versiones),
+    "create_index": ("crear_indice", crear_indice),
+    "extract_relationships": ("extraer_relaciones", extraer_relaciones),
+    "extract_timeline": ("extraer_linea_tiempo", extraer_linea_tiempo),
+    "generate_summary": ("generar_resumen", generar_resumen),
+    "generate_qa_pairs": ("generar_pares_pregunta_respuesta", generar_pares_pregunta_respuesta),
+    "generate_rubric": ("generar_rubrica", generar_rubrica),
+    "generate_action_items": ("generar_acciones", generar_acciones),
+    "create_checklist": ("crear_lista_verificacion", crear_lista_verificacion),
+    "create_executive_brief": ("crear_resumen_ejecutivo", crear_resumen_ejecutivo),
+    "pptx_inspect_slides": ("pptx_inspeccionar_diapositivas", pptx_inspeccionar_diapositivas),
+    "pptx_surgical_replace": ("pptx_reemplazar_texto", pptx_reemplazar_texto),
+    "pptx_inject_image": ("pptx_inyectar_imagen", pptx_inyectar_imagen),
+    "pptx_render_latex": ("pptx_renderizar_latex", pptx_renderizar_latex),
+    "pptx_compile_from_svg": ("pptx_compilar_desde_svg", pptx_compilar_desde_svg),
+    "pptx_to_markdown": ("pptx_a_markdown", pptx_a_markdown),
+    "pptx_to_svg": ("pptx_a_svg", pptx_a_svg),
+    "inspect_excel_sheets": ("inspeccionar_hojas_excel", inspeccionar_hojas_excel),
+    "inspect_excel_cells": ("inspeccionar_celdas_excel", inspeccionar_celdas_excel),
+    "surgical_replace_excel_cell": ("reemplazar_celda_excel", reemplazar_celda_excel),
+    "surgical_inject_excel_table": ("inyectar_tabla_excel", inyectar_tabla_excel),
+    "surgical_search_replace_excel": ("buscar_reemplazar_excel", buscar_reemplazar_excel),
+}
+
+
+def _registrar_alias_compatibilidad() -> None:
+    """Registra alias obsoletos en FastMCP salvo que se desactiven explicitamente."""
+    desactivar = os.getenv("LUCERO_SIN_ALIAS_LEGADOS", "").strip().lower()
+    if desactivar in {"1", "true", "si", "yes", "on"}:
+        return
+    for nombre_legado, (nombre_nuevo, funcion) in ALIAS_HERRAMIENTAS_OBSOLETAS.items():
+        mcp.add_tool(
+            funcion,
+            name=nombre_legado,
+            description=(
+                f"[OBSOLETO] Alias de compatibilidad de '{nombre_nuevo}' "
+                f"(se retirara en v2.0). Usa '{nombre_nuevo}'."
+            ),
+        )
+
+
+_registrar_alias_compatibilidad()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # ENTRYPOINT
 # ─────────────────────────────────────────────────────────────────────────────
 
 def run() -> None:
-    log.info("Iniciando LUCERO (Decimo Hermano) MCP Server...")
+    log.info("Iniciando LUCERO v1.1.0 MCP Server...")
     mcp.run()
+
+
+ejecutar = run
 
 if __name__ == "__main__":
     run()

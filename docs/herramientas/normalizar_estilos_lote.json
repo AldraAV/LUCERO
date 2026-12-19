@@ -1,0 +1,94 @@
+{
+  "description": "Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada.",
+  "name": "normalizar_estilos_lote",
+  "parameters": {
+    "properties": {
+      "file_path": {
+        "title": "File Path",
+        "type": "string"
+      },
+      "set_align": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Set Align"
+      },
+      "set_font": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Set Font"
+      },
+      "set_line_spacing": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Set Line Spacing"
+      },
+      "set_size_half_pts": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Set Size Half Pts"
+      },
+      "set_space_after": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Set Space After"
+      },
+      "target_xpath": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Target Xpath"
+      },
+      "update_doc_defaults": {
+        "default": false,
+        "title": "Update Doc Defaults",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "file_path"
+    ],
+    "title": "normalizar_estilos_loteArguments",
+    "type": "object"
+  }
+}

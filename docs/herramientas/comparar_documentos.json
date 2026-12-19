@@ -1,0 +1,20 @@
+{
+  "description": "Compara de forma inteligente múltiples documentos de gestión pública para identificar\n    puntos en común, contradicciones explícitas y vacíos de información (gaps).",
+  "name": "comparar_documentos",
+  "parameters": {
+    "properties": {
+      "document_paths": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Document Paths",
+        "type": "array"
+      }
+    },
+    "required": [
+      "document_paths"
+    ],
+    "title": "comparar_documentosArguments",
+    "type": "object"
+  }
+}

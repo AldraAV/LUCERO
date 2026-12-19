@@ -1,0 +1,52 @@
+{
+  "description": "Ajusta margenes, tamano de hoja y numeracion APA en secciones (//w:sectPr) y encabezados.",
+  "name": "editar_diseno_seccion",
+  "parameters": {
+    "properties": {
+      "enforce_apa_page_number": {
+        "default": false,
+        "title": "Enforce Apa Page Number",
+        "type": "boolean"
+      },
+      "file_path": {
+        "title": "File Path",
+        "type": "string"
+      },
+      "margins_twips": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Margins Twips"
+      },
+      "page_size_twips": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Page Size Twips"
+      }
+    },
+    "required": [
+      "file_path"
+    ],
+    "title": "editar_diseno_seccionArguments",
+    "type": "object"
+  }
+}

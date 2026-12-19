@@ -1,0 +1,22 @@
+{
+  "description": "Extrae selectivamente del documento la información solicitada sin devolver todo el texto completo.\n    Especialmente útil para aislar fechas, tablas o nombres de personas/organizaciones de forma limpia.",
+  "name": "extraer_selectivo",
+  "parameters": {
+    "properties": {
+      "document_path": {
+        "title": "Document Path",
+        "type": "string"
+      },
+      "extract_type": {
+        "title": "Extract Type",
+        "type": "string"
+      }
+    },
+    "required": [
+      "document_path",
+      "extract_type"
+    ],
+    "title": "extraer_selectivoArguments",
+    "type": "object"
+  }
+}

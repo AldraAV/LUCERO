@@ -1,0 +1,42 @@
+{
+  "description": "Renderiza una ecuacion matematica en sintaxis LaTeX a una imagen PNG de alta definicion (300 DPI)\n    con fondo transparente mediante la cadena de proveedores de PPT-Master (CodeCogs, QuickLaTeX, MathPad).",
+  "name": "pptx_renderizar_latex",
+  "parameters": {
+    "properties": {
+      "background_hex": {
+        "default": "FFFFFF",
+        "title": "Background Hex",
+        "type": "string"
+      },
+      "color_hex": {
+        "default": "000000",
+        "title": "Color Hex",
+        "type": "string"
+      },
+      "dpi": {
+        "default": 300,
+        "title": "Dpi",
+        "type": "integer"
+      },
+      "formula_latex": {
+        "title": "Formula Latex",
+        "type": "string"
+      },
+      "output_png": {
+        "title": "Output Png",
+        "type": "string"
+      },
+      "transparent": {
+        "default": true,
+        "title": "Transparent",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "formula_latex",
+      "output_png"
+    ],
+    "title": "pptx_renderizar_latexArguments",
+    "type": "object"
+  }
+}

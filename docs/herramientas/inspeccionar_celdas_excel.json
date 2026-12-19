@@ -1,0 +1,46 @@
+{
+  "description": "Inspecciona en profundidad un rango de celdas o filas de una hoja de calculo:\n    extrae valores, formulas, tipos de datos y metadatos de estilo.",
+  "name": "inspeccionar_celdas_excel",
+  "parameters": {
+    "properties": {
+      "cell_range": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cell Range"
+      },
+      "excel_path": {
+        "title": "Excel Path",
+        "type": "string"
+      },
+      "max_rows": {
+        "default": 100,
+        "title": "Max Rows",
+        "type": "integer"
+      },
+      "sheet_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Sheet Name"
+      }
+    },
+    "required": [
+      "excel_path"
+    ],
+    "title": "inspeccionar_celdas_excelArguments",
+    "type": "object"
+  }
+}
