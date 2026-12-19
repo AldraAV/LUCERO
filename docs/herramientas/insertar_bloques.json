@@ -1,0 +1,53 @@
+{
+  "description": "Inserta varios bloques estructurados en una sola operación atómica.\n    Los títulos usan Heading1/Heading2/Heading3 y el cuerpo Times New Roman 12.\n    Soporta **negrita** y *cursiva* dentro del texto.",
+  "name": "insertar_bloques",
+  "parameters": {
+    "properties": {
+      "anchor_text": {
+        "title": "Anchor Text",
+        "type": "string"
+      },
+      "bloques": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Bloques",
+        "type": "array"
+      },
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "position": {
+        "default": "after",
+        "title": "Position",
+        "type": "string"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "anchor_text",
+      "bloques"
+    ],
+    "title": "insertar_bloquesArguments",
+    "type": "object"
+  }
+}

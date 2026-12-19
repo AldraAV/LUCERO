@@ -21,8 +21,6 @@ from src.apa_templates import (
     apa_figure_note,
     apa_header_page_number,
     apa_heading1,
-    apa_heading2,
-    apa_heading3,
     apa_heading4,
     apa_heading5,
     apa_in_text_citation,
@@ -542,6 +540,7 @@ class TestSurgicalInjectImageYEsquema:
     def test_inject_image_jpg_content_types_y_aspect_ratio(self, tmp_docx: Path, tmp_path: Path):
         """Valida que surgical_inject_image registre image/jpeg en [Content_Types].xml y respete aspect ratio."""
         import zipfile
+
         import docx
         from PIL import Image as PILImage
 
@@ -584,6 +583,7 @@ class TestSurgicalInjectImageYEsquema:
     def test_inject_image_png_content_types(self, tmp_docx: Path, tmp_path: Path):
         """Valida que surgical_inject_image registre image/png en [Content_Types].xml."""
         import zipfile
+
         import docx
         from PIL import Image as PILImage
 

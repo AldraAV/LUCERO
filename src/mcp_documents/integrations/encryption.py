@@ -131,4 +131,4 @@ class AES256Crypto:
         
         except ValueError as e:
             log.error("decrypt_auth_fail", error=str(e))
-            raise Exception("Decryption failed: invalid password or corrupted file")
+            raise ValueError("Decryption failed: invalid password or corrupted file") from e

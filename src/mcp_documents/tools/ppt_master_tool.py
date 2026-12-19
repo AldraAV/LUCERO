@@ -133,13 +133,12 @@ Tu objetivo es transformar el contenido proporcionado en {num_slides} páginas d
 
         user_prompt = f"Tema: {topic}\n\nContenido base:\n{content}"
         
-        # We will use the standard model available in the environment (e.g. gemini-2.0-flash or gemini-1.5-pro)
-        model_id = "gemini-2.5-pro" # fallback to highest available, or gemini-2.0-flash
-        
+        model_id = "gemini-2.5-pro"
+
         try:
             response = await asyncio.to_thread(
                 client.models.generate_content,
-                model="gemini-2.5-pro", # This will be routed by google-genai
+                model=model_id,
                 contents=user_prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,

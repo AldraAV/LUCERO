@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 # ─────────────────────────────────────────────────────────────────────────────
 # NAMESPACES COMPLETOS DE OFFICE OPEN XML (ECMA-376)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -29,24 +31,18 @@ NS: dict[str, str] = {
     "x14": "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main",
 }
 
-# Prefijo inverso: URI → prefijo para debugging
 NS_INV: dict[str, str] = {v: k for k, v in NS.items()}
 
 
 def qn(prefix: str, local: str) -> str:
-    """Retorna el nombre calificado Clark-notation: {uri}local"""
+    """Retorna el nombre calificado Clark-notation: {uri}local."""
     return f"{{{NS[prefix]}}}{local}"
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# LOGGER QUIRÚRGICO
-# ─────────────────────────────────────────────────────────────────────────────
-LOG_FORMAT = (
-    "%(asctime)s  %(levelname)-8s  [%(name)s]  %(message)s"
-)
+LOG_FORMAT = "%(asctime)s  %(levelname)-8s  [%(name)s]  %(message)s"
 
 
-def get_logger(name: str = "aldradoc") -> logging.Logger:
+def get_logger(name: str = "lucero") -> logging.Logger:
     """Retorna un logger configurado con handler a stderr para no romper MCP."""
     logger = logging.getLogger(name)
     if logger.handlers:
@@ -60,14 +56,11 @@ def get_logger(name: str = "aldradoc") -> logging.Logger:
     return logger
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# TIPOS COMUNES
-# ─────────────────────────────────────────────────────────────────────────────
 JsonDict = dict[str, Any]
 
 
 def tag_local(tag: str) -> str:
-    """Extrae el nombre local de un tag Clark-notation: '{uri}local' → 'local'"""
+    """Extrae el nombre local de un tag Clark-notation: '{uri}local' -> 'local'."""
     return tag.split("}")[-1] if "}" in tag else tag
 
 
@@ -87,7 +80,7 @@ def readable_tag(tag: str) -> str:
 
 
 def validate_docx(path: Path) -> None:
-    """Lanza ValueError si el archivo no existe o no es un DOCX válido."""
+    """Lanza ValueError si el archivo no existe o no es un DOCX valido."""
     if not path.exists():
         raise ValueError(f"Archivo no encontrado: {path}")
     if path.suffix.lower() != ".docx":
@@ -100,20 +93,16 @@ def validate_xlsx(path: Path) -> None:
         raise ValueError(f"Archivo no encontrado: {path}")
     if path.suffix.lower() not in {".xlsx", ".xlsm", ".xltx", ".xltm"}:
         raise ValueError(f"No es un archivo Excel valido (.xlsx/.xlsm): {path}")
-import yaml
 
 
 def export_toon(data: dict | list) -> str:
     """
-    Exporta datos en formato Hibrido YAML+TOON para maxima eficiencia de tokens en LLMs.
-    Las listas de objetos uniformes se tabularizan.
-    Los escalares/diccionarios planos van al frontmatter YAML.
+    Exporta datos en formato hibrido YAML+TOON para maxima eficiencia de tokens en LLMs.
     """
     if isinstance(data, list):
         if not data:
             return ""
         if isinstance(data[0], dict):
-            # Es un array de objetos uniformes, lo volvemos un TOON block
             out = ["# TOON format\n"]
             keys = list(data[0].keys())
             for item in data:
@@ -122,26 +111,24 @@ def export_toon(data: dict | list) -> str:
                     out.append(f"{k}: {item.get(k)}\n")
                 out.append("\n")
             return "".join(out)
-        else:
-            # Lista simple
-            return yaml.dump(data, sort_keys=False, allow_unicode=True)
-            
-    elif isinstance(data, dict):
+        return yaml.dump(data, sort_keys=False, allow_unicode=True)
+
+    if isinstance(data, dict):
         metadata = {}
         toon_blocks = []
-        
+
         for k, v in data.items():
             if isinstance(v, list) and len(v) > 0 and isinstance(v[0], dict):
                 toon_blocks.append((k, v))
             else:
                 metadata[k] = v
-                
+
         out = []
         if metadata:
             out.append("---")
             out.append(yaml.dump(metadata, sort_keys=False, allow_unicode=True).strip())
             out.append("---")
-            
+
         for k, v in toon_blocks:
             out.append(f"\n# TOON format: {k}\n")
             keys = list(v[0].keys())
@@ -150,7 +137,7 @@ def export_toon(data: dict | list) -> str:
                 for sub_k in keys[1:]:
                     out.append(f"{sub_k}: {item.get(sub_k)}\n")
                 out.append("\n")
-                
+
         return "\n".join(out)
-    else:
-        return str(data)
+
+    return str(data)

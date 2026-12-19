@@ -17,8 +17,11 @@ class TransformTool(Tool):
         )
     
     async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        source_path = params.get("source_path")
+        source_path_raw = params.get("source_path")
         target_format = params.get("target_format")
+        if not isinstance(source_path_raw, str) or not source_path_raw.strip():
+            return {"success": False, "error": "Parametro requerido faltante: source_path"}
+        source_path: str = source_path_raw
         
         try:
             output_path = params.get("output_path")

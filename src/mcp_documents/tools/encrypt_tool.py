@@ -17,9 +17,15 @@ class EncryptTool(Tool):
         self.crypto = AES256Crypto()
     
     async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        file_path = params.get("file_path")
-        password = params.get("password")
+        file_path_raw = params.get("file_path")
+        password_raw = params.get("password")
         output_path = params.get("output_path")
+        if not isinstance(file_path_raw, str) or not file_path_raw.strip():
+            return {"success": False, "error": "Parametro requerido faltante: file_path"}
+        if not isinstance(password_raw, str) or not password_raw:
+            return {"success": False, "error": "Parametro requerido faltante: password"}
+        file_path: str = file_path_raw
+        password: str = password_raw
         
         try:
             encrypted_path = await self.crypto.encrypt_file(

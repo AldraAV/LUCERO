@@ -7,8 +7,11 @@ compilacion desde SVG con DrawingML, renderizado de formulas LaTeX y conversion 
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+
+from .utils import get_logger
 
 # Rutas internas hacia ppt_master_integration
 RUTA_LUCERO = Path(__file__).resolve().parent.parent
@@ -19,36 +22,62 @@ if str(RUTA_PPT_MASTER_SCRIPTS) not in sys.path and RUTA_PPT_MASTER_SCRIPTS.exis
     sys.path.insert(0, str(RUTA_PPT_MASTER_SCRIPTS))
 
 # Importaciones condicionales de librerias de soporte
-try:
-    from pptx import Presentation
-    from pptx.enum.shapes import MSO_SHAPE_TYPE
-    from pptx.util import Cm, Inches, Pt
-except ImportError:
-    Presentation = None
-    Inches = Pt = Cm = None
-    MSO_SHAPE_TYPE = None
+Presentation: Any = None
+Inches: Any = None
+Pt: Any = None
+Cm: Any = None
+MSO_SHAPE_TYPE: Any = None
 
 try:
-    from svg_to_pptx.pptx_builder import create_pptx_with_native_svg
-except ImportError:
-    create_pptx_with_native_svg = None
+    from pptx import Presentation as _Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE as _MSO_SHAPE_TYPE
+    from pptx.util import Cm as _Cm
+    from pptx.util import Inches as _Inches
+    from pptx.util import Pt as _Pt
 
+    Presentation = _Presentation
+    Inches = _Inches
+    Pt = _Pt
+    Cm = _Cm
+    MSO_SHAPE_TYPE = _MSO_SHAPE_TYPE
+except ImportError:
+    pass
+
+create_pptx_with_native_svg: Any = None
 try:
-    import latex_render
-except ImportError:
-    latex_render = None
+    from svg_to_pptx.pptx_builder import (
+        create_pptx_with_native_svg as _create_pptx_with_native_svg,
+    )
 
+    create_pptx_with_native_svg = _create_pptx_with_native_svg
+except ImportError:
+    pass
+
+latex_render: Any = None
 try:
-    from source_to_md.ppt_to_md import convert_presentation_to_markdown
-except ImportError:
-    convert_presentation_to_markdown = None
+    import latex_render as _latex_render
 
+    latex_render = _latex_render
+except ImportError:
+    pass
+
+convert_presentation_to_markdown: Any = None
 try:
-    from pptx_to_svg import convert_pptx_to_svg
-except ImportError:
-    convert_pptx_to_svg = None
+    from source_to_md.ppt_to_md import (
+        convert_presentation_to_markdown as _convert_presentation_to_markdown,
+    )
 
-from .utils import get_logger
+    convert_presentation_to_markdown = _convert_presentation_to_markdown
+except ImportError:
+    pass
+
+convert_pptx_to_svg: Any = None
+try:
+    from pptx_to_svg import convert_pptx_to_svg as _convert_pptx_to_svg
+
+    convert_pptx_to_svg = _convert_pptx_to_svg
+except ImportError:
+    pass
 
 registro = get_logger("lucero.pptx_surgeon")
 
@@ -230,7 +259,7 @@ class PptxSurgeon:
     @classmethod
     def compilar_desde_svg(
         cls,
-        archivos_svg: list[str | Path],
+        archivos_svg: Sequence[str | Path],
         ruta_salida_pptx: str | Path,
         formato_lienzo: str = "ppt169",
         formas_nativas: bool = True,

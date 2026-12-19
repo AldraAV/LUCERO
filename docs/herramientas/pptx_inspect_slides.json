@@ -1,0 +1,27 @@
+{
+  "description": "Inspecciona diapositivas de un .pptx devolviendo formas, tablas, notas y coordenadas en cm.",
+  "name": "pptx_inspect_slides",
+  "parameters": {
+    "properties": {
+      "limit": {
+        "default": 20,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "pptx_path": {
+        "title": "Pptx Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "pptx_path"
+    ],
+    "title": "pptx_inspect_slidesArguments",
+    "type": "object"
+  }
+}

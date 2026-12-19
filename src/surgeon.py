@@ -238,7 +238,7 @@ class DocxSurgeon:
         # 1. Encontrar todas las apariciones a lo largo del documento
         coincidencias: list[dict[str, Any]] = []
 
-        for p_idx, para in enumerate(body.iter(qn("w", "p"))):
+        for _p_idx, para in enumerate(body.iter(qn("w", "p"))):
             runs = [
                 r for r in para.findall(f".//{qn('w', 'r')}")
                 if r.xpath("ancestor::w:p[1]", namespaces=NS)[0] is para
@@ -275,7 +275,7 @@ class DocxSurgeon:
 
                 # Verificar si cae dentro de un único run
                 en_run_unico = False
-                for r, t_el, txt, r_ini, r_fin in mapa_runs:
+                for r, t_el, _txt, r_ini, r_fin in mapa_runs:
                     if r_ini <= idx_hallado and idx_fin <= r_fin:
                         coincidencias.append({
                             "tipo": "single",
@@ -1119,7 +1119,7 @@ class DocxSurgeon:
                     celdas = filas[0].findall(qn("w", "tc"))
                     if len(headers) != len(celdas):
                         raise ValueError(f"Se esperaban {len(celdas)} encabezados y se recibieron {len(headers)}.")
-                    for tc, valor in zip(celdas, headers):
+                    for tc, valor in zip(celdas, headers, strict=True):
                         self._set_texto_celda(tc, valor, negrita=True, alineacion="center")
                     aplicadas += 1
                     detalle.append({"tipo": tipo, "tabla": pos + 1, "columnas": len(headers)})
@@ -1135,7 +1135,7 @@ class DocxSurgeon:
                     celdas = filas[fila - 1].findall(qn("w", "tc"))
                     if len(valores) != len(celdas):
                         raise ValueError(f"Se esperaban {len(celdas)} valores y se recibieron {len(valores)}.")
-                    for tc, valor in zip(celdas, valores):
+                    for tc, valor in zip(celdas, valores, strict=True):
                         self._set_texto_celda(
                             tc, valor,
                             negrita=(True if fila == 1 else None),
@@ -1152,7 +1152,7 @@ class DocxSurgeon:
                     valores = op.get("valores") or []
                     if len(valores) != len(filas):
                         raise ValueError(f"Se esperaban {len(filas)} valores y se recibieron {len(valores)}.")
-                    for i, (fila, valor) in enumerate(zip(filas, valores)):
+                    for i, (fila, valor) in enumerate(zip(filas, valores, strict=True)):
                         celdas = fila.findall(qn("w", "tc"))
                         if columna < 1 or columna > len(celdas):
                             raise ValueError(f"Columna fuera de rango: {columna} (hay {len(celdas)} columnas).")
@@ -1186,7 +1186,7 @@ class DocxSurgeon:
                     negrita = op.get("negrita")
                     if len(filas) == 1 and negrita is None:
                         negrita = False
-                    for tc, valor in zip(nueva.findall(qn("w", "tc")), valores):
+                    for tc, valor in zip(nueva.findall(qn("w", "tc")), valores, strict=True):
                         self._set_texto_celda(tc, valor, negrita=negrita)
                     posicion = op.get("posicion", "final")
                     if posicion in (None, "", "final"):
@@ -1760,6 +1760,7 @@ class DocxSurgeon:
         ancla_cuerpo_destino: str = "Resumen viejo",
         ancla_cuerpo_origen: str = "Resumen",
         identificador_cuerpo_origen: str = "EmpleaTEC",
+        limite_portada_parrafos: int = 30,
     ) -> dict[str, Any]:
         """
         Ensambla una plantilla maestra:
@@ -1782,7 +1783,7 @@ class DocxSurgeon:
                 parrafos_hoja = [
                     copy.deepcopy(el) for el in hoja_body
                     if el.tag == qn("w", "p") and el.tag != qn("w", "sectPr")
-                ]
+                ][: max(1, limite_portada_parrafos)]
                 # Buscar ancla del índice en la plantilla
                 idx_indice = -1
                 for i, child in enumerate(body):
@@ -1859,7 +1860,7 @@ class DocxSurgeon:
 
     # ── Exportar a Markdown ───────────────────────────────────────────────────
 
-    def exportar_a_markdown(self, ruta_salida_md: str | Path) -> dict[str, Any]:
+    def exportar_a_markdown(self, ruta_salida_md: str | Path | None = None) -> dict[str, Any]:
         """
         Exporta el contenido de document.xml a un archivo Markdown limpio (.md).
         Preserva encabezados, párrafos y tablas básicas.
@@ -1939,7 +1940,7 @@ class DocxSurgeon:
                     lineas_md.append("")
 
         contenido_md = "\n".join(lineas_md)
-        salida = Path(ruta_salida_md)
+        salida = Path(ruta_salida_md) if ruta_salida_md is not None else self.path.with_suffix(".md")
         salida.parent.mkdir(parents=True, exist_ok=True)
         salida.write_text(contenido_md, encoding="utf-8")
 
@@ -2756,7 +2757,8 @@ class DocxSurgeon:
         heading_level = 0
         
         for i, p in enumerate(children):
-            if p.tag != qn("w", "p"): continue
+            if p.tag != qn("w", "p"):
+                continue
             texto = "".join(p.itertext()).strip()
             if anchor_heading_text in texto:
                 start_idx = i
@@ -2768,7 +2770,7 @@ class DocxSurgeon:
                         if val and val.startswith("Ttulo"):
                             try:
                                 heading_level = int(val.replace("Ttulo", ""))
-                            except:
+                            except ValueError:
                                 pass
                 break
                 
@@ -2779,7 +2781,8 @@ class DocxSurgeon:
         if heading_level > 0:
             for i in range(start_idx + 1, len(children)):
                 p = children[i]
-                if p.tag != qn("w", "p"): continue
+                if p.tag != qn("w", "p"):
+                    continue
                 pPr = p.find(qn("w", "pPr"))
                 if pPr is not None:
                     pStyle = pPr.find(qn("w", "pStyle"))
@@ -2791,7 +2794,7 @@ class DocxSurgeon:
                                 if lvl <= heading_level:
                                     end_idx = i
                                     break
-                            except:
+                            except ValueError:
                                 pass
                                 
         removed = 0

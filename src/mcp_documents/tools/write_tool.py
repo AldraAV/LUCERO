@@ -4,10 +4,10 @@ from typing import Any
 import aiofiles
 import structlog
 from docx import Document
-from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
+from docx.shared import Inches, Pt, RGBColor
 
 from ..core.tools import Tool
 from ..integrations.encryption import AES256Crypto
@@ -23,8 +23,14 @@ class WriteTool(Tool):
         self.crypto = AES256Crypto()
     
     async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        file_path = params.get("file_path")
-        content = params.get("content")
+        file_path_raw = params.get("file_path")
+        content_raw = params.get("content")
+        if not isinstance(file_path_raw, str) or not file_path_raw.strip():
+            return {"success": False, "error": "Parametro requerido faltante: file_path"}
+        if content_raw is None:
+            return {"success": False, "error": "Parametro requerido faltante: content"}
+        file_path: str = file_path_raw
+        content: str = str(content_raw)
         format = params.get("format", "docx")
         append = params.get("append", False)
         encrypt = params.get("encrypt", False)

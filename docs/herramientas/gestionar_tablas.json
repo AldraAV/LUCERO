@@ -1,0 +1,43 @@
+{
+  "description": "Gestiona tablas existentes sin recrear el documento: reemplaza una tabla completa,\n    edita celdas, agrega o elimina filas/columnas y actualiza encabezados. Las operaciones\n    son atómicas: si una falla, se revierte todo el lote y no se toca el archivo.",
+  "name": "gestionar_tablas",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "operaciones": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Operaciones",
+        "type": "array"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "operaciones"
+    ],
+    "title": "gestionar_tablasArguments",
+    "type": "object"
+  }
+}

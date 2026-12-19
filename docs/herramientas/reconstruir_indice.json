@@ -1,0 +1,44 @@
+{
+  "description": "Reconstruye las entradas cacheadas del campo TOC a partir de los títulos\n    reales del cuerpo (Ttulo1/Ttulo2/Ttulo3). Conserva el campo TOC, agrega\n    marcadores internos para los PAGEREF y marca settings.xml para que Word\n    actualice los números de página al abrir el documento.",
+  "name": "reconstruir_indice",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "max_level": {
+        "default": 2,
+        "title": "Max Level",
+        "type": "integer"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      },
+      "title": {
+        "default": "ÍNDICE",
+        "title": "Title",
+        "type": "string"
+      }
+    },
+    "required": [
+      "docx_path"
+    ],
+    "title": "reconstruir_indiceArguments",
+    "type": "object"
+  }
+}

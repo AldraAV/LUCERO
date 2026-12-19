@@ -1,0 +1,52 @@
+{
+  "description": "Crea un nuevo párrafo clonando exactamente las propiedades (pPr: viñeta, sangría,\n    estilo) del párrafo ancla, asignando a cada segmento el formato (rPr) de los runs\n    del ancla. Garantiza que párrafos insertados tengan exactamente la misma estética.",
+  "name": "insertar_parrafo_clonado",
+  "parameters": {
+    "properties": {
+      "aparicion": {
+        "default": 1,
+        "title": "Aparicion",
+        "type": "integer"
+      },
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "posicion": {
+        "default": "despues",
+        "title": "Posicion",
+        "type": "string"
+      },
+      "segmentos": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Segmentos",
+        "type": "array"
+      },
+      "texto_ancla": {
+        "title": "Texto Ancla",
+        "type": "string"
+      }
+    },
+    "required": [
+      "docx_path",
+      "texto_ancla",
+      "segmentos"
+    ],
+    "title": "insertar_parrafo_clonadoArguments",
+    "type": "object"
+  }
+}

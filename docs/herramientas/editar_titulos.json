@@ -1,0 +1,43 @@
+{
+  "description": "Renombra títulos existentes y los normaliza a Heading1/Heading2.\n    Solo opera sobre párrafos hijos directos de <w:body>: nunca toca el índice.\n    Si un cambio falla, se revierte todo el lote.",
+  "name": "editar_titulos",
+  "parameters": {
+    "properties": {
+      "cambios": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Cambios",
+        "type": "array"
+      },
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "cambios"
+    ],
+    "title": "editar_titulosArguments",
+    "type": "object"
+  }
+}

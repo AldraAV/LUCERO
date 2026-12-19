@@ -206,8 +206,10 @@ async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
 
 def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     import zipfile
+
     from docx import Document as DocxDoc
     from lxml import etree
+
     from src.utils import NS
 
     docx_path = tmp_path / "apa_prueba.docx"

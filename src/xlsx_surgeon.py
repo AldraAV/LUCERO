@@ -1,8 +1,7 @@
 """
-xlsx_surgeon.py — Motor quirurgico para hojas de calculo Excel (.xlsx, .xlsm).
+xlsx_surgeon.py — Motor unificado para hojas de calculo Excel (.xlsx, .xlsm).
 Opera con precision atomica sobre celdas, formulas, estilos, tablas y rangos
-preservando al 100% el formato existente y permitiendo inyecciones con la
-estetica sobria del Aldraverso.
+preservando el formato existente y cerrando siempre los descriptores de archivo.
 """
 
 from __future__ import annotations
@@ -28,30 +27,26 @@ except ImportError:
 
 from .utils import get_logger, validate_xlsx
 
-registro = get_logger("lucero.xlsx_surgeon")
+registro = get_logger("lucero.motor_xlsx")
 
 
 class ErrorXlsxSurgeon(Exception):
-    """Excepcion base para errores del cirujano Excel."""
-    pass
+    """Excepcion base para errores del motor Excel."""
 
 
 class ErrorHojaNoEncontrada(ErrorXlsxSurgeon):
     """Se lanza cuando una hoja solicitada no existe en el libro."""
-    pass
 
 
 class ErrorCeldaInvalida(ErrorXlsxSurgeon):
     """Se lanza cuando una coordenada o rango de celdas es invalido."""
-    pass
 
 
 class XlsxSurgeon:
     """
-    Motor quirurgico soberano para hojas de calculo Excel.
-    Permite inspeccionar la estructura tabular, alterar celdas atomicamente
-    con preservacion total de fuentes/bordes/rellenos, inyectar tablas completas
-    y buscar/reemplazar contenido sin corromper metadatos ni macros.
+    Motor unificado para hojas de calculo Excel (.xlsx / .xlsm).
+    Ofrece tanto API de instancia (context manager con guardado transaccional)
+    como metodos de fachada por ruta de archivo para el servidor MCP.
     """
 
     def __init__(
@@ -68,8 +63,6 @@ class XlsxSurgeon:
         self.ruta: Path | None = Path(ruta_excel) if ruta_excel else None
         self.solo_lectura: bool = solo_lectura
         # Solo activar keep_vba en archivos que admiten macros (.xlsm, .xltm).
-        # En .xlsx estandar, openpyxl intenta abrir vbaProject.bin y deja un ZipFile
-        # huerfano que causa bloqueos y PytestUnraisableExceptionWarning en Windows.
         es_vba = self.ruta.suffix.lower() in {".xlsm", ".xltm"} if self.ruta else False
         self.mantener_vba: bool = mantener_vba and es_vba
         self._libro: Any | None = None
@@ -99,7 +92,7 @@ class XlsxSurgeon:
 
     @property
     def modificado(self) -> bool:
-        """Indica si el libro ha sufrido modificaciones quirurgicas."""
+        """Indica si el libro ha sufrido modificaciones pendientes de guardar."""
         return self._modificado
 
     def _obtener_hoja(self, nombre_hoja: str | None = None) -> Any:
@@ -112,6 +105,25 @@ class XlsxSurgeon:
                 )
             return self.libro[nombre_hoja]
         return self.libro.active
+
+    @staticmethod
+    def _convertir_valor(nuevo_valor: Any, es_formula: bool = False) -> Any:
+        """Convierte cadenas numericas puras a int/float respetando formulas."""
+        if es_formula or (isinstance(nuevo_valor, str) and nuevo_valor.strip().startswith("=")):
+            return str(nuevo_valor).strip()
+        if isinstance(nuevo_valor, str):
+            val_limpio = nuevo_valor.strip()
+            if re.fullmatch(r"^-?\d+$", val_limpio):
+                try:
+                    return int(val_limpio)
+                except ValueError:
+                    return val_limpio
+            if re.fullmatch(r"^-?\d+\.\d+$", val_limpio):
+                try:
+                    return float(val_limpio)
+                except ValueError:
+                    return val_limpio
+        return nuevo_valor
 
     # ─────────────────────────────────────────────────────────────────────────
     # TIER 1: INSPECCION DE ESTRUCTURA Y CELDAS
@@ -146,6 +158,7 @@ class XlsxSurgeon:
                 "max_columnas": hoja.max_column,
                 "total_tablas": len(tablas_info),
                 "nombres_tablas": tablas_info,
+                "tablas": tablas_info,
                 "celdas_combinadas": combinadas_info,
             })
 
@@ -159,7 +172,7 @@ class XlsxSurgeon:
     ) -> dict[str, Any]:
         """
         Extrae datos detallados y estilos de un rango de celdas o de las filas
-        activas de una hoja, permitiendo al agente auditar valores, tipos y formato.
+        activas de una hoja.
         """
         hoja = self._obtener_hoja(nombre_hoja)
         registro.info(
@@ -178,7 +191,7 @@ class XlsxSurgeon:
                 except Exception as error_rango:
                     raise ErrorCeldaInvalida(
                         f"Rango de celdas invalido '{rango_celdas}': {error_rango}"
-                    )
+                    ) from error_rango
                 limite_fila = min(max_row, min_row + max_filas - 1)
                 iterador_filas = hoja.iter_rows(
                     min_row=min_row,
@@ -209,9 +222,13 @@ class XlsxSurgeon:
                 if celda.value is not None or celda.has_style:
                     celdas_resultado.append(self._extraer_info_celda(celda))
 
+        rango_defecto = (
+            f"A1:{get_column_letter(hoja.max_column or 1)}"
+            f"{min(hoja.max_row or 1, max_filas)}"
+        )
         return {
             "hoja": hoja.title,
-            "rango_inspeccionado": rango_celdas or f"A1:{get_column_letter(hoja.max_column or 1)}{min(hoja.max_row or 1, max_filas)}",
+            "rango_inspeccionado": rango_celdas or rango_defecto,
             "total_celdas": len(celdas_resultado),
             "celdas": celdas_resultado,
         }
@@ -251,7 +268,11 @@ class XlsxSurgeon:
             if relleno and relleno.fill_type:
                 estilo_info["relleno"] = {
                     "tipo": relleno.fill_type,
-                    "color": str(relleno.start_color.rgb) if relleno.start_color and relleno.start_color.rgb else None,
+                    "color": (
+                        str(relleno.start_color.rgb)
+                        if relleno.start_color and relleno.start_color.rgb
+                        else None
+                    ),
                 }
 
         letra_columna = getattr(celda, "column_letter", None)
@@ -270,12 +291,12 @@ class XlsxSurgeon:
         }
 
     # ─────────────────────────────────────────────────────────────────────────
-    # TIER 2: CIRUGIA ATOMICA DE CELDAS Y TABLAS
+    # TIER 2: EDICION ATOMICA DE CELDAS Y TABLAS
     # ─────────────────────────────────────────────────────────────────────────
 
     def reemplazar_celda_quirurgica(
         self,
-        nombre_hoja: str,
+        nombre_hoja: str | None,
         coordenada: str,
         nuevo_valor: Any,
         es_formula: bool = False,
@@ -292,44 +313,27 @@ class XlsxSurgeon:
         except Exception as error_coord:
             raise ErrorCeldaInvalida(
                 f"Coordenada invalida '{coordenada}': {error_coord}"
-            )
+            ) from error_coord
 
         valor_anterior = celda.value
         tipo_anterior = celda.data_type
-
-        # Tratamiento inteligente del tipo de dato
-        valor_a_asignar = nuevo_valor
-        if es_formula or (isinstance(nuevo_valor, str) and nuevo_valor.strip().startswith("=")):
-            valor_a_asignar = str(nuevo_valor).strip()
-        elif isinstance(nuevo_valor, str):
-            val_limpio = nuevo_valor.strip()
-            # Intentar conversion a entero o decimal si representa un numero puro
-            if re.fullmatch(r"^-?\d+$", val_limpio):
-                try:
-                    valor_a_asignar = int(val_limpio)
-                except ValueError:
-                    valor_a_asignar = val_limpio
-            elif re.fullmatch(r"^-?\d+\.\d+$", val_limpio):
-                try:
-                    valor_a_asignar = float(val_limpio)
-                except ValueError:
-                    valor_a_asignar = val_limpio
+        valor_a_asignar = self._convertir_valor(nuevo_valor, es_formula=es_formula)
 
         celda.value = valor_a_asignar
         self._modificado = True
 
         registro.info(
-            "Cirugia celda [%s!%s]: '%s' -> '%s' (Estilos intactos)",
-            nombre_hoja,
+            "Edicion de celda [%s!%s]: '%s' -> '%s' (estilos intactos)",
+            hoja.title,
             coordenada_limpia,
             valor_anterior,
             valor_a_asignar,
         )
 
         return {
-            "hoja": nombre_hoja,
+            "hoja": hoja.title,
             "coordenada": coordenada_limpia,
-            "valor_anterior": str(valor_anterior),
+            "valor_anterior": "" if valor_anterior is None else str(valor_anterior),
             "valor_nuevo": str(valor_a_asignar),
             "tipo_anterior": tipo_anterior,
             "tipo_nuevo": celda.data_type,
@@ -338,7 +342,7 @@ class XlsxSurgeon:
 
     def inyectar_tabla_quirurgica(
         self,
-        nombre_hoja: str,
+        nombre_hoja: str | None,
         celda_inicio: str,
         encabezados: list[str],
         filas: list[list[Any]],
@@ -347,8 +351,7 @@ class XlsxSurgeon:
     ) -> dict[str, Any]:
         """
         Inserta una matriz estructurada de encabezados y filas a partir de una celda,
-        con opcion de aplicar el sistema de estilo sobrio del Aldraverso y registrar
-        la tabla formalmente en el libro.
+        con opcion de aplicar la paleta sobria Aurora y registrar la tabla formalmente.
         """
         hoja = self._obtener_hoja(nombre_hoja)
         coord_limpia = celda_inicio.strip().upper()
@@ -358,23 +361,23 @@ class XlsxSurgeon:
         except Exception as error_coord:
             raise ErrorCeldaInvalida(
                 f"Celda de inicio invalida '{celda_inicio}': {error_coord}"
-            )
+            ) from error_coord
 
         total_columnas = len(encabezados)
         total_filas = len(filas)
 
         registro.info(
             "Inyectando tabla en [%s!%s]: %d columnas, %d filas",
-            nombre_hoja,
+            hoja.title,
             coord_limpia,
             total_columnas,
             total_filas,
         )
 
-        # Paleta Aurora para cabecera sobria
-        fuente_encabezado = Font(name="Space Grotesk", size=11, bold=True, color="FFFFFF")
+        # Paleta Aurora calibrada con canon tipografico soberano (Montserrat + Roboto)
+        fuente_encabezado = Font(name="Montserrat", size=11, bold=True, color="F1F5F9")
         relleno_encabezado = PatternFill(
-            start_color="1E293B", end_color="1E293B", fill_type="solid"
+            start_color="090D16", end_color="090D16", fill_type="solid"
         )
         alineacion_encabezado = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
@@ -384,10 +387,9 @@ class XlsxSurgeon:
             top=Side(style="thin", color="E2E8F0"),
             bottom=Side(style="thin", color="E2E8F0"),
         )
-        fuente_datos = Font(name="Inter", size=10)
+        fuente_datos = Font(name="Roboto", size=10)
         alineacion_datos = Alignment(vertical="center")
 
-        # 1. Escribir Encabezados
         for idx_col, texto_encabezado in enumerate(encabezados):
             col_actual = col_inicio + idx_col
             celda = hoja.cell(row=fila_inicio, column=col_actual, value=texto_encabezado)
@@ -397,11 +399,11 @@ class XlsxSurgeon:
                 celda.alignment = alineacion_encabezado
                 celda.border = borde_sutil
 
-        # 2. Escribir Filas de Datos
         for idx_fila, datos_fila in enumerate(filas):
             fila_actual = fila_inicio + 1 + idx_fila
             for idx_col in range(total_columnas):
-                valor_celda = datos_fila[idx_col] if idx_col < len(datos_fila) else ""
+                valor_raw = datos_fila[idx_col] if idx_col < len(datos_fila) else ""
+                valor_celda = self._convertir_valor(valor_raw)
                 col_actual = col_inicio + idx_col
                 celda = hoja.cell(row=fila_actual, column=col_actual, value=valor_celda)
                 if aplicar_estilo_aurora:
@@ -409,7 +411,6 @@ class XlsxSurgeon:
                     celda.alignment = alineacion_datos
                     celda.border = borde_sutil
 
-        # Autoajuste de anchos de columna
         for idx_col in range(total_columnas):
             letra_col = get_column_letter(col_inicio + idx_col)
             longitud_maxima = len(str(encabezados[idx_col]))
@@ -419,12 +420,11 @@ class XlsxSurgeon:
             ancho_sugerido = max(longitud_maxima + 4, 12)
             hoja.column_dimensions[letra_col].width = min(ancho_sugerido, 50)
 
-        col_fin_letra = get_column_letter(col_inicio + total_columnas - 1)
+        col_fin_letra = get_column_letter(col_inicio + max(total_columnas - 1, 0))
         fila_fin = fila_inicio + total_filas
         rango_total = f"{coord_limpia}:{col_fin_letra}{fila_fin}"
 
-        # Registrar tabla estructurada si se solicita
-        if nombre_tabla:
+        if nombre_tabla and total_columnas > 0:
             nombre_tabla_sanitizado = re.sub(r"[^A-Za-z0-9_]", "_", nombre_tabla)
             tabla_excel = Table(displayName=nombre_tabla_sanitizado, ref=rango_total)
             if not aplicar_estilo_aurora:
@@ -442,7 +442,7 @@ class XlsxSurgeon:
         self._modificado = True
 
         return {
-            "hoja": nombre_hoja,
+            "hoja": hoja.title,
             "rango_inyectado": rango_total,
             "total_filas_datos": total_filas,
             "total_columnas": total_columnas,
@@ -459,9 +459,11 @@ class XlsxSurgeon:
     ) -> dict[str, Any]:
         """
         Busca y reemplaza cadenas de texto en celdas de una hoja (o todas las hojas),
-        conservando intactas todas las fuentes, rellenos, formulas y alineaciones.
+        conservando intactas las formulas y todos los estilos existentes.
         """
-        hojas_a_procesar = [self._obtener_hoja(nombre_hoja)] if nombre_hoja else self.libro.worksheets
+        hojas_a_procesar = (
+            [self._obtener_hoja(nombre_hoja)] if nombre_hoja else self.libro.worksheets
+        )
         reemplazos_efectuados: list[dict[str, str]] = []
 
         registro.info(
@@ -474,33 +476,43 @@ class XlsxSurgeon:
         for hoja in hojas_a_procesar:
             for fila in hoja.iter_rows():
                 for celda in fila:
-                    if celda.value is not None and isinstance(celda.value, str):
-                        valor_actual = celda.value
-                        hubo_cambio = False
-                        nuevo_valor = valor_actual
+                    if celda.value is None:
+                        continue
+                    valor_actual = str(celda.value)
+                    # Nunca corromper formulas
+                    if valor_actual.startswith("="):
+                        continue
 
-                        if coincidencia_exacta:
-                            if valor_actual == texto_buscar:
-                                nuevo_valor = texto_reemplazo
-                                hubo_cambio = True
-                        else:
-                            if texto_buscar in valor_actual:
-                                nuevo_valor = valor_actual.replace(texto_buscar, texto_reemplazo)
-                                hubo_cambio = True
+                    hubo_cambio = False
+                    nuevo_valor = valor_actual
 
-                        if hubo_cambio:
-                            celda.value = nuevo_valor
-                            reemplazos_efectuados.append({
-                                "hoja": hoja.title,
-                                "coordenada": celda.coordinate,
-                                "valor_previo": valor_actual,
-                                "valor_nuevo": nuevo_valor,
-                            })
+                    if coincidencia_exacta:
+                        if valor_actual == texto_buscar:
+                            nuevo_valor = texto_reemplazo
+                            hubo_cambio = True
+                    elif texto_buscar in valor_actual:
+                        nuevo_valor = valor_actual.replace(texto_buscar, texto_reemplazo)
+                        hubo_cambio = True
+
+                    if hubo_cambio:
+                        valor_final = self._convertir_valor(nuevo_valor)
+                        celda.value = valor_final
+                        reemplazos_efectuados.append({
+                            "hoja": hoja.title,
+                            "coordenada": celda.coordinate,
+                            "valor_previo": valor_actual,
+                            "valor_nuevo": str(valor_final),
+                            "antes": valor_actual,
+                            "despues": str(valor_final),
+                        })
 
         if reemplazos_efectuados:
             self._modificado = True
 
-        registro.info("Reemplazos concluidos: %d celdas modificadas.", len(reemplazos_efectuados))
+        registro.info(
+            "Reemplazos concluidos: %d celdas modificadas.",
+            len(reemplazos_efectuados),
+        )
 
         return {
             "texto_buscado": texto_buscar,
@@ -510,14 +522,226 @@ class XlsxSurgeon:
         }
 
     # ─────────────────────────────────────────────────────────────────────────
+    # FACHADAS ESTATICAS POR ARCHIVO (CONSUMIDAS POR EL SERVIDOR MCP)
+    # ─────────────────────────────────────────────────────────────────────────
+
+    @classmethod
+    def inspect_sheets(cls, excel_path: str) -> dict[str, Any]:
+        """Inspecciona todas las hojas de un libro Excel a partir de su ruta."""
+        p = Path(excel_path)
+        if not p.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+
+        with cls(p, solo_lectura=False) as motor:
+            hojas = motor.inspeccionar_hojas()
+            return {
+                "archivo": str(p),
+                "total_hojas": len(hojas),
+                "hojas": hojas,
+            }
+
+    @classmethod
+    def inspect_cells(
+        cls,
+        excel_path: str,
+        sheet_name: str | None = None,
+        cell_range: str | None = None,
+        max_rows: int = 100,
+    ) -> dict[str, Any]:
+        """
+        Inspecciona celdas, valores, valores calculados (data_only=True), formulas
+        y estilos en un rango de una hoja de calculo.
+        """
+        p = Path(excel_path)
+        if not p.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+
+        wb = openpyxl.load_workbook(p, data_only=False)
+        wb_data = openpyxl.load_workbook(p, data_only=True)
+        try:
+            nombre_hoja = (
+                sheet_name if sheet_name and sheet_name in wb.sheetnames else wb.active.title
+            )
+            ws = wb[nombre_hoja]
+            ws_data = wb_data[nombre_hoja]
+
+            celdas_resultado: dict[str, Any] = {}
+
+            if cell_range:
+                rango = ws[cell_range]
+                if isinstance(rango, openpyxl.cell.cell.Cell):
+                    rango_filas: Any = ((rango,),)
+                elif (
+                    isinstance(rango, tuple)
+                    and len(rango) > 0
+                    and isinstance(rango[0], openpyxl.cell.cell.Cell)
+                ):
+                    rango_filas = (rango,)
+                else:
+                    rango_filas = rango
+            else:
+                rango_filas = ws.iter_rows(max_row=max_rows)
+
+            filas_procesadas = 0
+            for fila in rango_filas:
+                filas_procesadas += 1
+                if filas_procesadas > max_rows:
+                    break
+                for celda in fila:
+                    if celda is None or (celda.value is None and not celda.comment):
+                        continue
+
+                    coord = celda.coordinate
+                    val = celda.value
+                    val_calc = ws_data[coord].value if ws_data is not None else None
+                    es_formula = str(val).startswith("=") if val is not None else False
+
+                    estilo_info = {
+                        "fuente": celda.font.name if celda.font else None,
+                        "tamano": celda.font.size if celda.font else None,
+                        "negrita": celda.font.bold if celda.font else False,
+                        "cursiva": celda.font.italic if celda.font else False,
+                        "color_fuente": (
+                            str(celda.font.color.rgb)
+                            if (celda.font and celda.font.color and hasattr(celda.font.color, "rgb"))
+                            else None
+                        ),
+                        "formato_numero": celda.number_format,
+                        "alineacion": celda.alignment.horizontal if celda.alignment else None,
+                    }
+
+                    celdas_resultado[coord] = {
+                        "valor": str(val) if val is not None else "",
+                        "valor_calculado": val_calc,
+                        "tipo_dato": celda.data_type,
+                        "es_formula": es_formula,
+                        "estilo": estilo_info,
+                    }
+
+            rango_defecto = (
+                f"A1:{get_column_letter(ws.max_column or 1)}"
+                f"{min(ws.max_row or 1, max_rows)}"
+            )
+            return {
+                "archivo": str(p),
+                "hoja": ws.title,
+                "rango_inspeccionado": cell_range or rango_defecto,
+                "total_celdas_con_dato": len(celdas_resultado),
+                "celdas": celdas_resultado,
+            }
+        finally:
+            wb.close()
+            wb_data.close()
+
+    @classmethod
+    def surgical_replace_cell(
+        cls,
+        excel_path: str,
+        coordinate: str,
+        new_value: str,
+        sheet_name: str | None = None,
+        is_formula: bool = False,
+        output_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Modifica atomicamente una celda en un libro Excel preservando estilos."""
+        p = Path(excel_path)
+        if not p.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+
+        destino = Path(output_path) if output_path else p
+        with cls(p) as motor:
+            res = motor.reemplazar_celda_quirurgica(
+                nombre_hoja=sheet_name,
+                coordenada=coordinate,
+                nuevo_valor=new_value,
+                es_formula=is_formula,
+            )
+            motor.guardar(destino)
+            return {
+                "exito": True,
+                "archivo_salida": str(destino),
+                "hoja": res["hoja"],
+                "coordenada": res["coordenada"],
+                "valor_anterior": res["valor_anterior"],
+                "nuevo_valor": res["valor_nuevo"],
+            }
+
+    @classmethod
+    def surgical_inject_table(
+        cls,
+        excel_path: str,
+        start_cell: str,
+        headers: list[str],
+        rows: list[list[Any]],
+        sheet_name: str | None = None,
+        table_name: str | None = None,
+        apply_aurora_style: bool = False,
+        output_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Inyecta una tabla estructurada en un libro Excel y guarda el resultado."""
+        p = Path(excel_path)
+        if not p.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+
+        destino = Path(output_path) if output_path else p
+        with cls(p) as motor:
+            res = motor.inyectar_tabla_quirurgica(
+                nombre_hoja=sheet_name,
+                celda_inicio=start_cell,
+                encabezados=headers,
+                filas=rows,
+                nombre_tabla=table_name,
+                aplicar_estilo_aurora=apply_aurora_style,
+            )
+            motor.guardar(destino)
+            return {
+                "exito": True,
+                "archivo_salida": str(destino),
+                "hoja": res["hoja"],
+                "celda_inicio": start_cell,
+                "total_encabezados": res["total_columnas"],
+                "total_filas_inyectadas": res["total_filas_datos"],
+            }
+
+    @classmethod
+    def surgical_search_replace(
+        cls,
+        excel_path: str,
+        search_text: str,
+        replace_text: str,
+        sheet_name: str | None = None,
+        exact_match: bool = False,
+        output_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Busca y reemplaza texto en celdas no-formula de un libro Excel."""
+        p = Path(excel_path)
+        if not p.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+
+        destino = Path(output_path) if output_path else p
+        with cls(p) as motor:
+            res = motor.buscar_y_reemplazar(
+                texto_buscar=search_text,
+                texto_reemplazo=replace_text,
+                nombre_hoja=sheet_name,
+                coincidencia_exacta=exact_match,
+            )
+            motor.guardar(destino)
+            return {
+                "exito": True,
+                "archivo_salida": str(destino),
+                "texto_buscado": res["texto_buscado"],
+                "texto_reemplazo": res["texto_reemplazo"],
+                "total_reemplazos": res["total_reemplazos"],
+                "detalles": res["detalles"],
+            }
+
+    # ─────────────────────────────────────────────────────────────────────────
     # GUARDADO Y CONSOLIDACION
     # ─────────────────────────────────────────────────────────────────────────
 
     def guardar(self, ruta_destino: str | Path | None = None) -> Path:
-        """
-        Guarda el libro en disco. Si no se indica ruta de destino,
-        sobreescribe el archivo de origen preservando la integridad.
-        """
+        """Guarda el libro en disco preservando integridad."""
         destino = Path(ruta_destino) if ruta_destino else self.ruta
         if not destino:
             raise ErrorXlsxSurgeon(
@@ -532,10 +756,7 @@ class XlsxSurgeon:
         return destino.resolve()
 
     def close(self) -> None:
-        """
-        Cierra el libro de openpyxl y libera los descriptores de archivo y ZipFile asociados.
-        Indispensable en Windows para evitar bloqueos de archivo y excepciones en el recolector de basura.
-        """
+        """Cierra el libro de openpyxl y libera descriptores de archivo."""
         if self._libro is not None:
             try:
                 self._libro.close()
@@ -545,12 +766,14 @@ class XlsxSurgeon:
             finally:
                 self._libro = None
 
-    def __enter__(self) -> "XlsxSurgeon":
+    def __enter__(self) -> XlsxSurgeon:
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         self.close()
 
 
-# Alias soberano en espanol
+# Aliases de compatibilidad
 CirujanoXlsx = XlsxSurgeon
+ExcelSurgeon = XlsxSurgeon
+MotorXlsx = XlsxSurgeon

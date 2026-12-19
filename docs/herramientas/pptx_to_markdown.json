@@ -1,0 +1,29 @@
+{
+  "description": "Extrae el contenido completo de una presentacion PPTX a Markdown estructurado,\n    incluyendo titulos, texto por diapositiva, tablas y notas del orador.",
+  "name": "pptx_to_markdown",
+  "parameters": {
+    "properties": {
+      "output_md": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Md"
+      },
+      "pptx_path": {
+        "title": "Pptx Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "pptx_path"
+    ],
+    "title": "pptx_to_markdownArguments",
+    "type": "object"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Identifica de forma conceptual los cambios, adiciones, eliminaciones o reformulaciones\n    entre dos versiones del mismo archivo.",
+  "name": "version_tracking",
+  "parameters": {
+    "properties": {
+      "document_path_1": {
+        "title": "Document Path 1",
+        "type": "string"
+      },
+      "document_path_2": {
+        "title": "Document Path 2",
+        "type": "string"
+      }
+    },
+    "required": [
+      "document_path_1",
+      "document_path_2"
+    ],
+    "title": "version_trackingArguments",
+    "type": "object"
+  }
+}

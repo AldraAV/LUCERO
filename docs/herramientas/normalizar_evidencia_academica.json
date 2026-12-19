@@ -1,0 +1,81 @@
+{
+  "description": "Normaliza de forma integral una evidencia académica según estándares TecNM y APA 7:\n    1. Reestructura la portada institucional (cuadro de texto) colocando la información en el\n       renglón debajo de cada enunciado y eliminando cualquier duplicación residual.\n    2. Inyecta salto de página formal tras la portada (Página 1).\n    3. Construye el Índice General formal con tabuladores punteados (leader='dot') y salto de página (Página 2).\n    4. Garantiza que el contenido del cuerpo arranque limpio en la Página 3.",
+  "name": "normalizar_evidencia_academica",
+  "parameters": {
+    "properties": {
+      "alumnos": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Alumnos",
+        "type": "array"
+      },
+      "ancla_fin_indice": {
+        "default": "Introducción",
+        "title": "Ancla Fin Indice",
+        "type": "string"
+      },
+      "carrera": {
+        "default": "INGENIERÍA EN TECNOLOGÍAS DE LA INFORMACIÓN Y COMUNICACIONES",
+        "title": "Carrera",
+        "type": "string"
+      },
+      "docente": {
+        "title": "Docente",
+        "type": "string"
+      },
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "entradas_indice": {
+        "items": {
+          "items": {},
+          "type": "array"
+        },
+        "title": "Entradas Indice",
+        "type": "array"
+      },
+      "evidencia": {
+        "title": "Evidencia",
+        "type": "string"
+      },
+      "fecha": {
+        "title": "Fecha",
+        "type": "string"
+      },
+      "materia": {
+        "title": "Materia",
+        "type": "string"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "unidad": {
+        "title": "Unidad",
+        "type": "string"
+      }
+    },
+    "required": [
+      "docx_path",
+      "materia",
+      "evidencia",
+      "alumnos",
+      "unidad",
+      "docente",
+      "fecha",
+      "entradas_indice"
+    ],
+    "title": "normalizar_evidencia_academicaArguments",
+    "type": "object"
+  }
+}

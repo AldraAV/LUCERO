@@ -1,0 +1,34 @@
+{
+  "description": "Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD.",
+  "name": "pro_transform_document",
+  "parameters": {
+    "properties": {
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "source_path": {
+        "title": "Source Path",
+        "type": "string"
+      },
+      "target_format": {
+        "title": "Target Format",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_path",
+      "target_format"
+    ],
+    "title": "pro_transform_documentArguments",
+    "type": "object"
+  }
+}

@@ -168,7 +168,7 @@ def obtener_esquema_documento(
         }
 
     if sufijo in {".xlsx", ".xlsm"}:
-        from .excel_surgeon import ExcelSurgeon
+        from .xlsx_surgeon import ExcelSurgeon
 
         hojas = ExcelSurgeon.inspect_sheets(str(ruta))
         if isinstance(hojas, dict) and "hojas" in hojas:

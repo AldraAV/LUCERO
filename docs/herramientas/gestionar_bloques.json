@@ -1,0 +1,43 @@
+{
+  "description": "Mueve o elimina bloques contiguos de párrafos identificados por su texto.\n    El rango es inclusivo: desde el párrafo que contiene 'desde' hasta el que contiene 'hasta'.\n    Si cualquier operación falla, se cancela todo y NO se toca el archivo.",
+  "name": "gestionar_bloques",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "operaciones": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Operaciones",
+        "type": "array"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "operaciones"
+    ],
+    "title": "gestionar_bloquesArguments",
+    "type": "object"
+  }
+}

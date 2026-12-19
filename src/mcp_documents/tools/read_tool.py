@@ -18,7 +18,10 @@ class ReadTool(Tool):
         )
     
     async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        file_path = params.get("file_path")
+        file_path_raw = params.get("file_path")
+        if not isinstance(file_path_raw, str) or not file_path_raw.strip():
+            return {"success": False, "error": "Parametro requerido faltante: file_path"}
+        file_path: str = file_path_raw
         extract_type = params.get("extract_type", "full_text")
         start_line = params.get("start_line")
         end_line = params.get("end_line")
@@ -134,15 +137,16 @@ class ReadTool(Tool):
                 text.append(page.extract_text())
             return "\n".join(text)
         elif extract_type == "metadata":
-            meta = reader.metadata
+            meta: Any = reader.metadata or {}
             return f"Title: {meta.get('/Title', 'N/A')}\nAuthor: {meta.get('/Author', 'N/A')}"
         else:
             return await self._read_pdf(file_path, "full_text")
 
     async def _read_pptx(self, file_path: str, extract_type: str) -> str:
         """Extrae el contenido de un archivo PPTX utilizando PptxSurgeon y python-pptx."""
-        from ...pptx_surgeon import PptxSurgeon
         import json as _json
+
+        from ...pptx_surgeon import PptxSurgeon
         cirujano = PptxSurgeon(file_path)
         if extract_type == "metadata" or extract_type == "all":
             diapositivas = cirujano.inspeccionar_diapositivas()

@@ -11,6 +11,7 @@ de 'Indice para Desarrolo emprendedores A y B_LTHDA_V02.docx':
 from __future__ import annotations
 
 import copy
+
 from lxml import etree
 
 from .surgeon import DocxSurgeon
@@ -435,6 +436,7 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
     """
     import io
     import zipfile
+
     from PIL import Image
 
     body = surgeon.tree.find(qn("w", "body"))

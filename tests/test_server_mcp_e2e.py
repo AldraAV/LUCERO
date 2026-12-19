@@ -28,11 +28,11 @@ from src.server import (
     pro_write_document,
     run_xpath,
     surgical_inject_excel_table,
+    surgical_inject_image,
     surgical_replace,
     surgical_replace_excel_cell,
     surgical_search_replace_excel,
     surgical_style_edit,
-    surgical_inject_image,
 )
 from tests.test_surgeon import _crear_docx_sintetico
 

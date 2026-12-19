@@ -1,0 +1,40 @@
+{
+  "description": "Compila un conjunto de diapositivas disenadas en SVG a una presentacion PowerPoint editable\n    utilizando el compilador DrawingML de PPT-Master, garantizando nitidez vectorial a cualquier escala.",
+  "name": "pptx_compile_from_svg",
+  "parameters": {
+    "properties": {
+      "canvas_format": {
+        "default": "ppt169",
+        "title": "Canvas Format",
+        "type": "string"
+      },
+      "native_shapes": {
+        "default": true,
+        "title": "Native Shapes",
+        "type": "boolean"
+      },
+      "output_pptx": {
+        "title": "Output Pptx",
+        "type": "string"
+      },
+      "svg_paths": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Svg Paths",
+        "type": "array"
+      },
+      "transition": {
+        "default": "fade",
+        "title": "Transition",
+        "type": "string"
+      }
+    },
+    "required": [
+      "svg_paths",
+      "output_pptx"
+    ],
+    "title": "pptx_compile_from_svgArguments",
+    "type": "object"
+  }
+}

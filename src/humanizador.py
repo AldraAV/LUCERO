@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
+from typing import Any
 
 import requests
 from dotenv import load_dotenv
@@ -86,7 +87,7 @@ def llamar_llm_humanizador(
         f"Texto original:\n{texto}"
     )
 
-    datos = {
+    datos: dict[str, Any] = {
         "contents": [{"parts": [{"text": instruccion}]}],
         "generationConfig": {"temperature": 0.3},
     }

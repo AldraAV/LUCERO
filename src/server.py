@@ -5,26 +5,20 @@ Expone las herramientas quirúrgicas como Tools MCP usando FastMCP.
 
 from __future__ import annotations
 
-# ── CRITICAL: Configurar structlog a stderr ANTES de cualquier import ────────
-# El protocolo MCP usa stdout para JSON-RPC. Cualquier texto no-JSON en stdout
-# rompe clientes como Opencode con "Unexpected non-whitespace character after JSON".
+import json
 import sys
-import structlog
+from pathlib import Path
+from typing import Annotated, Any
 
+import structlog
+from mcp.server.fastmcp import Context, FastMCP
+
+# Configurar structlog a stderr ANTES de importar modulos internos para no contaminar stdout (JSON-RPC)
 structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-
-import json
-from pathlib import Path
-from typing import Annotated, Any
-
-from mcp.server.fastmcp import FastMCP, Context
-
-from .apa_templates import (
+from .apa_templates import (  # noqa: E402
     TEMPLATE_CATALOG,
     apa_body_paragraph,
     apa_figure_label,
@@ -32,24 +26,23 @@ from .apa_templates import (
     apa_heading1,
     apa_heading2,
     apa_heading3,
-    apa_in_text_citation,
     apa_reference_entry,
 )
-from .surgeon import DocxSurgeon
-from .pptx_surgeon import PptxSurgeon
-from .excel_surgeon import ExcelSurgeon
-from .optimizador_tokens import (
+from .mcp_documents.core.executor import ToolExecutor  # noqa: E402
+from .navegador_documentos import (  # noqa: E402
+    buscar_en_documento,
+    obtener_esquema_documento,
+)
+from .optimizador_tokens import (  # noqa: E402
     generar_diff_compacto,
     paginar_lista,
     serializar_respuesta_compacta,
     serializar_toon,
 )
-from .navegador_documentos import (
-    buscar_en_documento,
-    leer_rango_documento,
-    obtener_esquema_documento,
-)
-from .utils import JsonDict, get_logger, qn, NS
+from .pptx_surgeon import PptxSurgeon  # noqa: E402
+from .surgeon import DocxSurgeon  # noqa: E402
+from .utils import get_logger, qn  # noqa: E402
+from .xlsx_surgeon import ExcelSurgeon  # noqa: E402
 
 log = get_logger("lucero.server")
 
@@ -1045,8 +1038,9 @@ def inject_toc(
     log.info("[TOOL] inject_toc: anchor=%r, range=%s, position=%s",
              anchor_text, heading_range, position)
     try:
-        from lxml import etree as _etree
         from copy import deepcopy
+
+        from lxml import etree as _etree
 
         surgeon = DocxSurgeon(docx_path)
         body = surgeon.tree.find(qn("w", "body"))
@@ -1163,9 +1157,6 @@ def inject_toc(
         log.error("[TOOL ERROR] inject_toc: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
-
-from .mcp_documents.core.executor import ToolExecutor
-import json
 
 lucero_executor = ToolExecutor()
 
@@ -1988,8 +1979,8 @@ def normalizar_evidencia_academica(
     """
     try:
         from .normalizador_academico import (
-            estructurar_portada_institucional,
             estructurar_indice_general,
+            estructurar_portada_institucional,
             limpiar_cuerpo_y_titulos_apa,
         )
         surgeon = DocxSurgeon(docx_path)

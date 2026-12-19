@@ -1,0 +1,29 @@
+{
+  "description": "Convierte un documento .docx a formato Markdown usando el motor MarkItDown,\n    preservando encabezados, tablas, listas y enlaces sin modificar ni borrar el DOCX original.",
+  "name": "exportar_a_markdown",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      }
+    },
+    "required": [
+      "docx_path"
+    ],
+    "title": "exportar_a_markdownArguments",
+    "type": "object"
+  }
+}

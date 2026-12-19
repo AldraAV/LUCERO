@@ -79,7 +79,7 @@ async def consultar_gemini(prompt_sistema: str, prompt_usuario: str, max_tokens:
         try:
             return resultado["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError) as e:
-            raise ValueError(f"Formato de respuesta inesperado de Gemini API: {e}. Respuesta cruda: {resultado}")
+            raise ValueError(f"Formato de respuesta inesperado de Gemini API: {e}. Respuesta cruda: {resultado}") from e
 
 
 async def consultar_groq(prompt_sistema: str, prompt_usuario: str, max_tokens: int = 3000, temperature: float = 0.2) -> str:
@@ -183,7 +183,7 @@ async def consultar_llm(
                     return res.content.text
         except Exception as e:
             log.error("Fallo crítico en Sampling MCP: %s", e, exc_info=True)
-            raise ValueError(f"Fallo al invocar Sampling en el agente: {e}")
+            raise ValueError(f"Fallo al invocar Sampling en el agente: {e}") from e
 
     raise ValueError("Falta GEMINI_API_KEY o GROQ_API_KEY en variables de entorno y no hay Contexto de Sampling activo.")
 
@@ -518,7 +518,7 @@ async def procesar_lote_impl(ruta_carpeta: str, operacion: str, filtro_extension
     if not archivos:
         return {"success": True, "mensaje": "No se encontraron archivos válidos en la carpeta.", "resultados": {}}
         
-    resultados = {}
+    resultados: dict[str, dict[str, Any]] = {}
     for archivo in archivos[:10]: # Limitar a 10 archivos para evitar cuellos de botella
         try:
             if operacion == "resumen":
@@ -654,17 +654,21 @@ async def briefing_ejecutivo_impl(rutas_documentos: list[str], ctx: Any | None =
     return await consultar_groq(prompt_sistema, contexto, max_tokens=3000)
 
 
-async def generar_items_accion_impl(ruta_documento: str) -> list[dict[str, Any]]:
-    """Extrae planes de acción y tareas específicas."""
+async def generar_items_accion_impl(ruta_documento: str, ctx: Any | None = None) -> list[dict[str, Any]]:
+    """Extrae planes de accion y tareas especificas."""
     contenido = await leer_texto_documento(ruta_documento)
-    
+
     prompt_sistema = (
-        "Extrae una lista de tareas de acción (action items) del documento. Cada item debe tener: "
-        "'tarea' (qué se debe hacer), 'responsable' (quién), 'plazo' (cuándo) e 'impacto' ('alto', 'medio', 'baba'). "
-        "Entrega tu resultado como una lista JSON válida."
+        "Extrae una lista de tareas de accion (action items) del documento. Cada item debe tener: "
+        "'tarea' (que se debe hacer), 'responsable' (quien), 'plazo' (cuando) e 'impacto' ('alto', 'medio', 'bajo'). "
+        "Entrega tu resultado como una lista JSON valida."
     )
-    
-    respuesta = await consultar_groq(prompt_sistema, f"Documento:\n{contenido[:20000]}")
+
+    respuesta = await consultar_llm(
+        prompt_sistema,
+        f"Documento:\n{contenido[:20000]}",
+        ctx=ctx,
+    )
     try:
         if respuesta.strip().startswith("```json"):
             respuesta = respuesta.strip().split("```json")[1].split("```")[0].strip()

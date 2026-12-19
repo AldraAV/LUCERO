@@ -1,0 +1,92 @@
+{
+  "description": "Inserta una tabla con formato APA 7 (tres líneas horizontales, sin mallas verticales),\n    encabezado en negrita y repetible entre páginas.",
+  "name": "insertar_tabla_apa",
+  "parameters": {
+    "properties": {
+      "anchor_text": {
+        "title": "Anchor Text",
+        "type": "string"
+      },
+      "caption": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Caption"
+      },
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "font_size": {
+        "default": 9,
+        "title": "Font Size",
+        "type": "integer"
+      },
+      "headers": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Headers",
+        "type": "array"
+      },
+      "note": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Note"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "position": {
+        "default": "after",
+        "title": "Position",
+        "type": "string"
+      },
+      "rows": {
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": "Rows",
+        "type": "array"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "anchor_text",
+      "headers",
+      "rows"
+    ],
+    "title": "insertar_tabla_apaArguments",
+    "type": "object"
+  }
+}

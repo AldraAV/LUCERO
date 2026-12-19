@@ -1,0 +1,43 @@
+{
+  "description": "Ejecuta un conjunto atómico de reemplazos e inserciones en memoria.\n    Si cualquier operación falla (p. ej. texto no encontrado o apariciones esperadas no coinciden),\n    se cancela todo y NO se toca el archivo.\n    Si todas triunfan y simulacion=False, realiza un único commit con respaldo automático.",
+  "name": "lote_quirurgico",
+  "parameters": {
+    "properties": {
+      "docx_path": {
+        "title": "Docx Path",
+        "type": "string"
+      },
+      "operaciones": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Operaciones",
+        "type": "array"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      },
+      "simulacion": {
+        "default": false,
+        "title": "Simulacion",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "docx_path",
+      "operaciones"
+    ],
+    "title": "lote_quirurgicoArguments",
+    "type": "object"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "description": "Ensambla quirúrgicamente una plantilla maestra con portada institucional y cuerpo completo:\n    - Extrae la portada oficial y transplanta los logos a word/media remapeando sus relaciones rId.\n    - Preserva intacto el Índice oficial de la plantilla docente.\n    - Sustituye las instrucciones de la plantilla por el contenido desarrollado formal en APA 7\n      (Times New Roman 12, justificado, 1.5 interlineado y sangría francesa en bibliografía).\n    - Ejecuta un commit seguro con respaldo automático timestamped.",
+  "name": "ensamblar_documento_maestro",
+  "parameters": {
+    "properties": {
+      "ancla_cuerpo": {
+        "default": "Resumen",
+        "title": "Ancla Cuerpo",
+        "type": "string"
+      },
+      "ancla_indice": {
+        "default": "Índice",
+        "title": "Ancla Indice",
+        "type": "string"
+      },
+      "docx_contenido_cuerpo": {
+        "title": "Docx Contenido Cuerpo",
+        "type": "string"
+      },
+      "docx_hoja_presentacion": {
+        "title": "Docx Hoja Presentacion",
+        "type": "string"
+      },
+      "docx_plantilla": {
+        "title": "Docx Plantilla",
+        "type": "string"
+      },
+      "identificador_cuerpo": {
+        "default": "EmpleaTEC",
+        "title": "Identificador Cuerpo",
+        "type": "string"
+      },
+      "limite_portada_parrafos": {
+        "default": 30,
+        "title": "Limite Portada Parrafos",
+        "type": "integer"
+      },
+      "output_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Output Path"
+      }
+    },
+    "required": [
+      "docx_plantilla",
+      "docx_hoja_presentacion",
+      "docx_contenido_cuerpo"
+    ],
+    "title": "ensamblar_documento_maestroArguments",
+    "type": "object"
+  }
+}

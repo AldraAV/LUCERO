@@ -1,0 +1,27 @@
+{
+  "description": "Procesa por lotes todos los documentos de una carpeta aplicando una acción específica\n    y devolviendo un reporte consolidado.",
+  "name": "batch_process",
+  "parameters": {
+    "properties": {
+      "action": {
+        "title": "Action",
+        "type": "string"
+      },
+      "extension_filter": {
+        "default": "*",
+        "title": "Extension Filter",
+        "type": "string"
+      },
+      "folder_path": {
+        "title": "Folder Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "folder_path",
+      "action"
+    ],
+    "title": "batch_processArguments",
+    "type": "object"
+  }
+}
