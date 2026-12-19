@@ -3,12 +3,12 @@ from typing import Any
 
 import structlog
 
-from ..tools.encrypt_tool import EncryptTool
-from ..tools.markitdown_tool import MarkitdownTool
-from ..tools.ppt_master_tool import PptMasterTool
-from ..tools.read_tool import ReadTool
-from ..tools.transform_tool import TransformTool
-from ..tools.write_tool import WriteTool
+from ..herramientas.herramienta_cifrado import EncryptTool
+from ..herramientas.herramienta_escritura import WriteTool
+from ..herramientas.herramienta_lectura import ReadTool
+from ..herramientas.herramienta_markitdown import MarkitdownTool
+from ..herramientas.herramienta_ppt_master import PptMasterTool
+from ..herramientas.herramienta_transformacion import TransformTool
 from .tools import Tool
 
 structlog.configure(

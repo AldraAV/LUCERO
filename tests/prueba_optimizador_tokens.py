@@ -15,7 +15,7 @@ from pptx import Presentation
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.optimizador_tokens import (
+from lucero.optimizador_tokens import (
     LIMITE_CARACTERES_RESPUESTA,
     buscar_con_contexto,
     extraer_rango_lineas,
@@ -24,7 +24,7 @@ from src.optimizador_tokens import (
     serializar_respuesta_compacta,
     serializar_toon,
 )
-from src.server import (
+from lucero.servidor import (
     batch_normalize_styles,
     edit_section_layout,
     get_document_outline,
@@ -35,7 +35,7 @@ from src.server import (
     search_in_doc,
     surgical_replace,
 )
-from tests.test_surgeon import _crear_docx_sintetico
+from tests.prueba_motor_docx import _crear_docx_sintetico
 
 
 def test_serializar_respuesta_compacta_trunca_a_8000() -> None:
@@ -210,7 +210,7 @@ def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     from docx import Document as DocxDoc
     from lxml import etree
 
-    from src.utils import NS
+    from lucero.utilidades import NS
 
     docx_path = tmp_path / "apa_prueba.docx"
     doc = DocxDoc()

@@ -25,7 +25,7 @@ except ImportError:
     coordinate_to_tuple = get_column_letter = range_boundaries = None
     Table = TableStyleInfo = None
 
-from .utils import get_logger, validate_xlsx
+from .utilidades import get_logger, validate_xlsx
 
 registro = get_logger("lucero.motor_xlsx")
 

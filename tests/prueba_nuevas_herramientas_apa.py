@@ -16,8 +16,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.humanizador import humanizar_documento_completo, llamar_llm_humanizador
-from src.server import (
+from lucero.humanizador import humanizar_documento_completo, llamar_llm_humanizador
+from lucero.motor_docx import DocxSurgeon
+from lucero.servidor import (
     editar_titulos,
     ensamblar_documento_maestro,
     exportar_a_markdown,
@@ -29,8 +30,7 @@ from src.server import (
     normalizar_evidencia_academica,
     reconstruir_indice,
 )
-from src.surgeon import DocxSurgeon
-from src.utils import qn
+from lucero.utilidades import qn
 
 
 def _crear_docx_academico(destino: Path, incluir_portada: bool = False) -> Path:
@@ -299,7 +299,7 @@ def test_humanizador_desactivado_por_defecto_y_cabecera_segura(
         "candidates": [{"content": {"parts": [{"text": "Texto natural."}]}}]
     }
 
-    with patch("src.humanizador.requests.post", return_value=respuesta_falsa) as mock_post:
+    with patch("lucero.humanizador.requests.post", return_value=respuesta_falsa) as mock_post:
         resultado = llamar_llm_humanizador(
             "Texto original de prueba.",
             clave_api="CLAVE_SECRETA_PRUEBA",

@@ -10,8 +10,8 @@ from typing import Any
 
 import httpx
 
-from .mcp_documents.tools.read_tool import ReadTool
-from .utils import get_logger
+from .documentos_mcp.herramientas.herramienta_lectura import ReadTool
+from .utilidades import get_logger
 
 log = get_logger("lucero.herramientas_elite")
 

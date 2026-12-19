@@ -15,7 +15,7 @@ from typing import Any
 
 from lxml import etree
 
-from .utils import NS, JsonDict, get_logger, qn, validate_docx
+from .utilidades import NS, JsonDict, get_logger, qn, validate_docx
 
 log = get_logger("aldradoc.surgeon")
 
@@ -2809,3 +2809,7 @@ class DocxSurgeon:
             
         self._dirty = True
         return {"success": True, "removed": removed, "injected": len(new_xml_elements)}
+
+
+# Alias soberano en espanol
+MotorDocx = DocxSurgeon

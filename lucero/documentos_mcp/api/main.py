@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 
-from ..config import settings
+from ..configuracion import settings
 from .routes import execute
 
 log = structlog.get_logger()

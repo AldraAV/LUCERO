@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from lxml import etree
 
-from .utils import NS, get_logger
+from .utilidades import NS, get_logger
 
 log = get_logger("aldradoc.apa")
 

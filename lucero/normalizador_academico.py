@@ -14,8 +14,8 @@ import copy
 
 from lxml import etree
 
-from .surgeon import DocxSurgeon
-from .utils import NS, get_logger, qn
+from .motor_docx import DocxSurgeon
+from .utilidades import NS, get_logger, qn
 
 log = get_logger("lucero.normalizador")
 

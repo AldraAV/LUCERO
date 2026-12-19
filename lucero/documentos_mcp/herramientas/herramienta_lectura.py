@@ -146,7 +146,7 @@ class ReadTool(Tool):
         """Extrae el contenido de un archivo PPTX utilizando PptxSurgeon y python-pptx."""
         import json as _json
 
-        from ...pptx_surgeon import PptxSurgeon
+        from ...motor_pptx import PptxSurgeon
         cirujano = PptxSurgeon(file_path)
         if extract_type == "metadata" or extract_type == "all":
             diapositivas = cirujano.inspeccionar_diapositivas()

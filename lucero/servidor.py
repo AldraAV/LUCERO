@@ -18,17 +18,10 @@ structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-from .apa_templates import (  # noqa: E402
-    TEMPLATE_CATALOG,
-    apa_body_paragraph,
-    apa_figure_label,
-    apa_figure_note,
-    apa_heading1,
-    apa_heading2,
-    apa_heading3,
-    apa_reference_entry,
-)
-from .mcp_documents.core.executor import ToolExecutor  # noqa: E402
+from .documentos_mcp.core.executor import ToolExecutor  # noqa: E402
+from .motor_docx import DocxSurgeon  # noqa: E402
+from .motor_pptx import PptxSurgeon  # noqa: E402
+from .motor_xlsx import ExcelSurgeon  # noqa: E402
 from .navegador_documentos import (  # noqa: E402
     buscar_en_documento,
     obtener_esquema_documento,
@@ -39,10 +32,17 @@ from .optimizador_tokens import (  # noqa: E402
     serializar_respuesta_compacta,
     serializar_toon,
 )
-from .pptx_surgeon import PptxSurgeon  # noqa: E402
-from .surgeon import DocxSurgeon  # noqa: E402
-from .utils import get_logger, qn  # noqa: E402
-from .xlsx_surgeon import ExcelSurgeon  # noqa: E402
+from .plantillas_apa import (  # noqa: E402
+    TEMPLATE_CATALOG,
+    apa_body_paragraph,
+    apa_figure_label,
+    apa_figure_note,
+    apa_heading1,
+    apa_heading2,
+    apa_heading3,
+    apa_reference_entry,
+)
+from .utilidades import get_logger, qn  # noqa: E402
 
 log = get_logger("lucero.server")
 

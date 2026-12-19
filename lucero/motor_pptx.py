@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .utils import get_logger
+from .utilidades import get_logger
 
 # Rutas internas hacia ppt_master_integration
 RUTA_LUCERO = Path(__file__).resolve().parent.parent
@@ -387,3 +387,7 @@ class PptxSurgeon:
             "total_svgs": len(archivos_generados),
             "archivos": archivos_generados
         }
+
+
+# Alias soberano en espanol
+MotorPptx = PptxSurgeon

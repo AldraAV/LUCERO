@@ -19,8 +19,8 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
-from .surgeon import DocxSurgeon
-from .utils import NS, get_logger
+from .motor_docx import MotorDocx as DocxSurgeon
+from .utilidades import NS, get_logger
 
 logger = get_logger("lucero.humanizador")
 

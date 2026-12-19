@@ -17,7 +17,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.server import (
+from lucero.servidor import (
     commit_changes,
     inject_apa_structure,
     inspect_excel_cells,
@@ -34,7 +34,7 @@ from src.server import (
     surgical_search_replace_excel,
     surgical_style_edit,
 )
-from tests.test_surgeon import _crear_docx_sintetico
+from tests.prueba_motor_docx import _crear_docx_sintetico
 
 
 @pytest.fixture

@@ -14,17 +14,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.server import (
+from lucero.motor_xlsx import (
+    ErrorCeldaInvalida,
+    ErrorHojaNoEncontrada,
+    XlsxSurgeon,
+)
+from lucero.servidor import (
     inspect_excel_cells,
     inspect_excel_sheets,
     surgical_inject_excel_table,
     surgical_replace_excel_cell,
     surgical_search_replace_excel,
-)
-from src.xlsx_surgeon import (
-    ErrorCeldaInvalida,
-    ErrorHojaNoEncontrada,
-    XlsxSurgeon,
 )
 
 

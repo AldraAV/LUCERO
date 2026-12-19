@@ -14,7 +14,8 @@ from lxml import etree
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.apa_templates import (
+from lucero.motor_docx import DocxSurgeon
+from lucero.plantillas_apa import (
     apa_body_paragraph,
     apa_centered_text,
     apa_figure_label,
@@ -27,8 +28,7 @@ from src.apa_templates import (
     apa_page_break,
     apa_reference_entry,
 )
-from src.surgeon import DocxSurgeon
-from src.utils import qn
+from lucero.utilidades import qn
 
 # ─────────────────────────────────────────────────────────────────────────────
 # FIXTURE: documento DOCX sintetico determinista (portable en cualquier SO)
@@ -608,7 +608,7 @@ class TestSurgicalInjectImageYEsquema:
 
     def test_rpr_orden_canonico_ooxml(self):
         """Valida que _make_run escriba los hijos de rPr en el orden canónico exigido por OOXML (rFonts antes de b/i/sz)."""
-        from src.apa_templates import _make_run
+        from lucero.plantillas_apa import _make_run
         run_el = _make_run("Texto formateado", bold=True, italic=True)
         rpr = run_el.find(qn("w", "rPr"))
         assert rpr is not None

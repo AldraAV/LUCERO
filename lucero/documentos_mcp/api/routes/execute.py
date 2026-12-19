@@ -4,7 +4,7 @@ import structlog
 from fastapi import APIRouter, Body, HTTPException
 
 from ...core.executor import ToolExecutor
-from ...schemas import ToolResponse
+from ...esquemas import ToolResponse
 
 router = APIRouter()
 executor = ToolExecutor()

@@ -36,10 +36,10 @@ jobs:
         run: uv sync --extra dev --frozen
 
       - name: Ejecutar linter (Ruff)
-        run: uv run --no-sync ruff check src tests scripts/exportar_herramientas.py
+        run: uv run --no-sync ruff check lucero tests scripts/exportar_herramientas.py
 
       - name: Ejecutar verificacion de tipos (Mypy)
-        run: uv run --no-sync mypy src
+        run: uv run --no-sync mypy lucero
 
       - name: Verificar sincronizacion de esquemas MCP
         run: uv run --no-sync python scripts/exportar_herramientas.py --verificar
