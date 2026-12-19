@@ -1,7 +1,16 @@
 """
-Módulo Oficial de Humanización Masiva para LUCERO.
-Desarrollado estrictamente en español siguiendo la ley soberana del Aldraverso.
+Modulo opcional de humanizacion de texto para LUCERO.
+
+AVISO DE PRIVACIDAD:
+Esta utilidad envia fragmentos de texto del documento a la API externa de Gemini.
+Por diseno, permanece DESACTIVADA por defecto para preservar la operacion 100% local.
+Para habilitarla de forma explicita, defina la variable de entorno
+`LUCERO_PERMITIR_API_EXTERNA=1` (o pase `permitir_api_externa=True`) y configure
+`GEMINI_API_KEY` en el entorno o en un archivo `.env` local.
 """
+
+from __future__ import annotations
+
 import os
 import time
 from pathlib import Path
@@ -12,112 +21,157 @@ from dotenv import load_dotenv
 from .surgeon import DocxSurgeon
 from .utils import NS, get_logger
 
-logger = get_logger("HumanizadorMasivo")
+logger = get_logger("lucero.humanizador")
 
-def obtener_clave_gemini() -> str:
-    """Busca y recupera la llave de API de Gemini desde las variables de entorno o archivo .env"""
-    rutas = [
-        Path(r"C:\Users\carde\Desktop\MUACK_2.0\LUCERO\.env"),
-        Path(r"C:\Users\carde\.gemini\antigravity\mcp\LUCERO\.env"),
-        Path(r"C:\Users\carde\Desktop\MUACK_2.0\.env")
-    ]
-    for ruta in rutas:
-        if ruta.exists():
-            load_dotenv(ruta)
-            
-    return os.getenv("GEMINI_API_KEY", "")
+URL_GEMINI_DEFAULT = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    "gemini-2.5-flash:generateContent"
+)
 
-def llamar_llm_humanizador(texto: str, clave_api: str) -> str:
-    """Invoca la API REST de Gemini para aplicar la skill de humanización a un fragmento de texto."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={clave_api}"
-    cabeceras = {"Content-Type": "application/json"}
-    
+
+def api_externa_habilitada(permitir_api_externa: bool = False) -> bool:
+    """Determina si el usuario autorizo explicitamente el uso de APIs externas."""
+    if permitir_api_externa:
+        return True
+    bandera = os.getenv("LUCERO_PERMITIR_API_EXTERNA", "").strip().lower()
+    return bandera in {"1", "true", "si", "yes", "on"}
+
+
+def obtener_clave_gemini(ruta_env: str | Path | None = None) -> str:
+    """
+    Recupera `GEMINI_API_KEY` desde variables de entorno o desde un `.env` local
+    en el directorio de trabajo actual (sin rutas absolutas de maquina).
+    """
+    if ruta_env is not None:
+        archivo_env = Path(ruta_env)
+        if archivo_env.exists():
+            load_dotenv(archivo_env, override=False)
+    else:
+        env_local = Path.cwd() / ".env"
+        if env_local.exists():
+            load_dotenv(env_local, override=False)
+        else:
+            load_dotenv(override=False)
+
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
+
+def llamar_llm_humanizador(
+    texto: str,
+    clave_api: str,
+    espera_segundos: float = 4.1,
+    url_api: str = URL_GEMINI_DEFAULT,
+) -> str:
+    """
+    Invoca la API REST de Gemini enviando la credencial exclusivamente por cabecera
+    HTTP (`x-goog-api-key`) para evitar filtraciones en URLs o registros.
+    """
+    if not texto or not texto.strip():
+        return texto
+    if not clave_api or not clave_api.strip():
+        raise ValueError("La clave de API de Gemini no puede estar vacia.")
+
+    cabeceras = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": clave_api.strip(),
+    }
+
     instruccion = (
-        "Actúa como un redactor profesional experto. "
+        "Actua como un redactor profesional experto. "
         "Reescribe el siguiente texto para que suene natural, directo y humano. "
-        "Elimina las muletillas, frases rimbombantes y el tono 'robótico' típico de la IA, "
+        "Elimina las muletillas, frases rimbombantes y el tono robotico tipico de la IA, "
         "pero CONSERVA la relevancia, los datos duros y el mensaje original exacto. "
-        "Devuelve ÚNICAMENTE el texto humanizado, sin introducciones, sin comentarios, sin markdown de bloques de código y sin comillas.\n\n"
+        "Devuelve UNICAMENTE el texto humanizado, sin introducciones, sin comentarios, "
+        "sin markdown de bloques de codigo y sin comillas.\n\n"
         f"Texto original:\n{texto}"
     )
-    
+
     datos = {
         "contents": [{"parts": [{"text": instruccion}]}],
-        "generationConfig": {"temperature": 0.3}
+        "generationConfig": {"temperature": 0.3},
     }
-    
+
     try:
-        respuesta = requests.post(url, headers=cabeceras, json=datos, timeout=20)
-        time.sleep(4.1) # Protección contra límite de peticiones (15 RPM en tier gratuito)
+        respuesta = requests.post(url_api, headers=cabeceras, json=datos, timeout=20)
+        if espera_segundos > 0:
+            time.sleep(espera_segundos)
         if respuesta.status_code == 200:
             json_resp = respuesta.json()
             try:
                 texto_generado = json_resp["candidates"][0]["content"]["parts"][0]["text"]
-                return texto_generado.strip()
-            except (KeyError, IndexError):
+                return str(texto_generado).strip()
+            except (KeyError, IndexError, TypeError):
                 return texto
-        else:
-            logger.warning(f"Error en API de Gemini: {respuesta.status_code}")
-            return texto
-    except Exception as e:
-        logger.error(f"Fallo de conexión: {e}")
+        logger.warning("Error en API de Gemini: codigo HTTP %s", respuesta.status_code)
+        return texto
+    except requests.RequestException as err:
+        logger.error("Fallo de conexion con Gemini: %s", err)
         return texto
 
-def humanizar_documento_completo(ruta_docx: str) -> None:
+
+def humanizar_documento_completo(
+    ruta_docx: str,
+    *,
+    permitir_api_externa: bool = False,
+    ruta_env: str | Path | None = None,
+) -> dict[str, int | bool | str]:
     """
-    Función principal que barre el documento, aísla los párrafos que no son títulos
-    y procesa el texto en masa mediante la API de Gemini.
+    Recorre los parrafos de cuerpo de un DOCX y, si el usuario habilito explicitamente
+    la API externa, los humaniza mediante Gemini.
     """
-    clave_api = obtener_clave_gemini()
+    if not api_externa_habilitada(permitir_api_externa):
+        mensaje = (
+            "Humanizacion externa desactivada por defecto. "
+            "Configure LUCERO_PERMITIR_API_EXTERNA=1 o pase permitir_api_externa=True."
+        )
+        logger.warning(mensaje)
+        return {"exito": False, "parrafos_modificados": 0, "motivo": mensaje}
+
+    clave_api = obtener_clave_gemini(ruta_env=ruta_env)
     if not clave_api:
-        logger.error("Operación abortada: No se encontró GEMINI_API_KEY en el entorno soberano.")
-        return
-        
+        mensaje = "Operacion abortada: no se encontro GEMINI_API_KEY en el entorno."
+        logger.error(mensaje)
+        return {"exito": False, "parrafos_modificados": 0, "motivo": mensaje}
+
     cirujano = DocxSurgeon(ruta_docx)
-    nodos_parrafo = cirujano.find_by_xpath('//w:p')
-    logger.info(f"Análisis inicial: Se detectaron {len(nodos_parrafo)} párrafos en la estructura XML.")
-    
+    nodos_parrafo = cirujano.find_by_xpath("//w:p")
+    logger.info(
+        "Analisis inicial: se detectaron %d parrafos en la estructura XML.",
+        len(nodos_parrafo),
+    )
+
     parrafos_modificados = 0
-    
+    palabras_excluidas = ("heading", "title", "ttulo", "toc", "caption", "list", "index")
+
     for parrafo in nodos_parrafo:
-        # Verificar estilos para saltar títulos, subtítulos, índices y tablas de contenido
-        estilos = parrafo.xpath('.//w:pStyle/@w:val', namespaces=NS)
-        es_excluido = False
+        estilos = parrafo.xpath(".//w:pStyle/@w:val", namespaces=NS)
         if estilos:
-            val_estilo = estilos[0].lower()
-            palabras_excluidas = ["heading", "title", "ttulo", "toc", "caption", "list", "index"]
+            val_estilo = str(estilos[0]).lower()
             if any(palabra in val_estilo for palabra in palabras_excluidas):
-                es_excluido = True
-                
-        if es_excluido:
-            continue
-            
-        nodos_texto = parrafo.xpath('.//w:t', namespaces=NS)
+                continue
+
+        nodos_texto = parrafo.xpath(".//w:t", namespaces=NS)
         if not nodos_texto:
             continue
-            
-        texto_completo = "".join([t.text for t in nodos_texto if t.text])
-        
-        # Ignorar párrafos demasiado cortos o vacíos (ej. retornos de carro, enumeraciones sueltas)
+
+        texto_completo = "".join(t.text for t in nodos_texto if t.text)
         if len(texto_completo.strip()) < 60:
             continue
-            
-        # Llamar a la API
+
         texto_humanizado = llamar_llm_humanizador(texto_completo, clave_api)
-        
         if texto_humanizado and texto_humanizado != texto_completo:
-            # Concentrar el texto humanizado en el primer nodo de texto y limpiar los demás
-            # Esto sacrifica los estilos en línea (negritas parciales) a favor de la coherencia del bloque.
             for indice, nodo_t in enumerate(nodos_texto):
-                if indice == 0:
-                    nodo_t.text = texto_humanizado
-                else:
-                    nodo_t.text = ""
+                nodo_t.text = texto_humanizado if indice == 0 else ""
             parrafos_modificados += 1
             cirujano._dirty = True
-            
+
     if parrafos_modificados > 0:
         cirujano.commit_changes()
-        logger.info(f"Auditoría y parcheo completados. Se humanizaron {parrafos_modificados} párrafos con éxito.")
+        logger.info(
+            "Humanizacion completada: %d parrafos actualizados.",
+            parrafos_modificados,
+        )
     else:
-        logger.info("El análisis concluyó sin encontrar párrafos candidatos o sin modificaciones necesarias.")
+        logger.info("Sin parrafos candidatos o sin cambios tras el analisis.")
+
+    return {"exito": True, "parrafos_modificados": parrafos_modificados}

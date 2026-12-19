@@ -1,11 +1,9 @@
 """
 tests/test_surgeon.py — Suite de pruebas para DocxSurgeon y plantillas APA.
-Usa el archivo Caso_practico_u3_FINAL.docx como fixture de prueba real.
+Genera documentos .docx sinteticos deterministas en cada ejecucion para ser 100% portable.
 """
 
 from __future__ import annotations
-
-import shutil
 
 # Ajuste de path para imports relativos
 import sys
@@ -35,9 +33,8 @@ from src.surgeon import DocxSurgeon
 from src.utils import qn
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIXTURE: copia temporal del DOCX real
+# FIXTURE: documento DOCX sintetico determinista (portable en cualquier SO)
 # ─────────────────────────────────────────────────────────────────────────────
-REAL_DOCX = Path(r"C:\Users\carde\Desktop\MUACK\Caso_practico_u3_FINAL.docx")
 
 
 def _crear_docx_sintetico(destino: Path) -> Path:
@@ -83,12 +80,9 @@ def _crear_docx_sintetico(destino: Path) -> Path:
 
 @pytest.fixture
 def tmp_docx(tmp_path: Path) -> Path:
-    """Copia el DOCX real o genera uno sintético válido para pruebas."""
+    """Genera un DOCX sintetico valido y determinista para pruebas portables."""
     dest = tmp_path / "test.docx"
-    if REAL_DOCX.exists():
-        shutil.copy2(REAL_DOCX, dest)
-    else:
-        _crear_docx_sintetico(dest)
+    _crear_docx_sintetico(dest)
     return dest
 
 
