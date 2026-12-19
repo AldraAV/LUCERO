@@ -17,11 +17,15 @@ ENV/
 .env.*
 !.env.example
 
-# Logs y respaldos
+# Logs, cobertura y respaldos
 *.log
 *.bak
 *.docx.bak
 *.xlsx.bak
+*.pptx.bak
+*.tmp
+.coverage
+htmlcov/
 tmp/
 temp/
 
