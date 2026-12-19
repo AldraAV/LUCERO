@@ -27,7 +27,7 @@ jobs:
           submodules: false
 
       - name: Configurar uv y Python 3.11
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.11"
           enable-cache: true
@@ -65,7 +65,7 @@ jobs:
           submodules: false
 
       - name: Configurar uv y Python ${{ matrix.python-version }}
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
