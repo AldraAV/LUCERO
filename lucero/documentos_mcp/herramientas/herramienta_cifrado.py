@@ -3,8 +3,8 @@ from typing import Any
 
 import structlog
 
-from ..core.tools import Tool
-from ..integrations.encryption import AES256Crypto
+from ..integraciones.cifrado import AES256Crypto
+from ..nucleo.registro_herramientas import Tool
 
 log = structlog.get_logger()
 

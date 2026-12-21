@@ -6,7 +6,7 @@ import structlog
 from docx import Document
 from pypdf import PdfReader
 
-from ..core.tools import Tool
+from ..nucleo.registro_herramientas import Tool
 
 log = structlog.get_logger()
 

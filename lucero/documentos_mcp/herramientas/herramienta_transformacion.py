@@ -5,7 +5,7 @@ from typing import Any
 
 import structlog
 
-from ..core.tools import Tool
+from ..nucleo.registro_herramientas import Tool
 
 log = structlog.get_logger()
 

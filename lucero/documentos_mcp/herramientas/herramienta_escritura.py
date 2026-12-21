@@ -9,8 +9,8 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
 
-from ..core.tools import Tool
-from ..integrations.encryption import AES256Crypto
+from ..integraciones.cifrado import AES256Crypto
+from ..nucleo.registro_herramientas import Tool
 
 log = structlog.get_logger()
 

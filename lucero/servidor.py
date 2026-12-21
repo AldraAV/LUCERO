@@ -20,7 +20,7 @@ structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-from .documentos_mcp.core.executor import ToolExecutor  # noqa: E402
+from .documentos_mcp.nucleo.ejecutor import ToolExecutor  # noqa: E402
 from .motor_docx import DocxSurgeon  # noqa: E402
 from .motor_pptx import PptxSurgeon  # noqa: E402
 from .motor_xlsx import ExcelSurgeon  # noqa: E402

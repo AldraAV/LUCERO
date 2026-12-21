@@ -3,8 +3,8 @@ from typing import Annotated, Any
 import structlog
 from fastapi import APIRouter, Body, HTTPException
 
-from ...core.executor import ToolExecutor
 from ...esquemas import ToolResponse
+from ...nucleo.ejecutor import ToolExecutor
 
 router = APIRouter()
 executor = ToolExecutor()

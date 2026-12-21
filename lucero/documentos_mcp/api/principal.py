@@ -4,7 +4,7 @@ import structlog
 from fastapi import FastAPI
 
 from ..configuracion import settings
-from .routes import execute
+from .rutas import ejecutar
 
 log = structlog.get_logger()
 
@@ -23,7 +23,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-app.include_router(execute.router)
+app.include_router(ejecutar.router)
 
 @app.get("/")
 async def root():

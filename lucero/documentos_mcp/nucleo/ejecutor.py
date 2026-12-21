@@ -9,7 +9,7 @@ from ..herramientas.herramienta_lectura import ReadTool
 from ..herramientas.herramienta_markitdown import MarkitdownTool
 from ..herramientas.herramienta_ppt_master import PptMasterTool
 from ..herramientas.herramienta_transformacion import TransformTool
-from .tools import Tool
+from .registro_herramientas import Tool
 
 structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
