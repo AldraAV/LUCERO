@@ -37,8 +37,8 @@ dev = [
 ]
 
 [project.scripts]
-lucero = "lucero.servidor:run"
-aldradoc = "lucero.servidor:run"
+lucero = "lucero.servidor:ejecutar_servidor"
+aldradoc = "lucero.servidor:ejecutar_servidor"
 
 [build-system]
 requires = ["hatchling"]

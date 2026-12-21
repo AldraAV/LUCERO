@@ -10,10 +10,10 @@ from typing import Any
 
 import httpx
 
-from .documentos_mcp.herramientas.herramienta_lectura import ReadTool
-from .utilidades import get_logger
+from .documentos_mcp.herramientas.herramienta_lectura import HerramientaLectura
+from .utilidades import obtener_registro
 
-log = get_logger("lucero.herramientas_elite")
+registro = obtener_registro("lucero.herramientas_elite")
 
 # ─── Carga de variables de entorno manual ──────────────────
 def cargar_env():
@@ -27,7 +27,7 @@ def cargar_env():
                     if linea and not linea.startswith("#") and "=" in linea:
                         clave, valor = linea.split("=", 1)
                         os.environ[clave.strip()] = valor.strip()
-            log.info("Variables de entorno cargadas.")
+            registro.info("Variables de entorno cargadas.")
 
 # Llamar a cargar_env al iniciar el módulo
 cargar_env()
@@ -125,21 +125,21 @@ async def consultar_llm(
     gemini_key = os.getenv("GEMINI_API_KEY")
     if gemini_key:
         try:
-            log.info("Consultando Gemini API...")
+            registro.info("Consultando Gemini API...")
             return await consultar_gemini(prompt_sistema, prompt_usuario, max_tokens, temperature)
         except Exception as e:
-            log.warning("Fallo en Gemini API: %s. Intentando con Groq si está disponible.", e)
+            registro.warning("Fallo en Gemini API: %s. Intentando con Groq si está disponible.", e)
 
     groq_key = os.getenv("GROQ_API_KEY")
     if groq_key:
         try:
-            log.info("Consultando Groq API...")
+            registro.info("Consultando Groq API...")
             return await consultar_groq(prompt_sistema, prompt_usuario, max_tokens, temperature)
         except Exception as e:
-            log.warning("Fallo en Groq API: %s. Reintentando con sampling si está disponible.", e)
+            registro.warning("Fallo en Groq API: %s. Reintentando con sampling si está disponible.", e)
 
     if ctx and hasattr(ctx, "session") and ctx.session:
-        log.info("Usando Sampling en el cliente MCP.")
+        registro.info("Usando Sampling en el cliente MCP.")
         try:
             from mcp import types
             # Mensajes de muestreo
@@ -182,7 +182,7 @@ async def consultar_llm(
                         return res.content[0].text
                     return res.content.text
         except Exception as e:
-            log.error("Fallo crítico en Sampling MCP: %s", e, exc_info=True)
+            registro.error("Fallo crítico en Sampling MCP: %s", e, exc_info=True)
             raise ValueError(f"Fallo al invocar Sampling en el agente: {e}") from e
 
     raise ValueError("Falta GEMINI_API_KEY o GROQ_API_KEY en variables de entorno y no hay Contexto de Sampling activo.")
@@ -190,8 +190,8 @@ async def consultar_llm(
 
 async def leer_texto_documento(ruta_archivo: str) -> str:
     """Lee el texto completo de un documento usando la herramienta de lectura interna."""
-    lector = ReadTool()
-    resultado = await lector.execute({"file_path": ruta_archivo, "extract_type": "full_text"})
+    lector = HerramientaLectura()
+    resultado = await lector.ejecutar({"ruta_archivo": ruta_archivo, "tipo_extraccion": "full_text"})
     if not resultado.get("success"):
         raise ValueError(f"Fallo al leer el documento: {resultado.get('error')}")
     return resultado["data"]["content"]

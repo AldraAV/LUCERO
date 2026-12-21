@@ -1,3 +1,5 @@
+"""Herramienta interna de escritura de documentos DOCX, MD y TXT."""
+
 from pathlib import Path
 from typing import Any
 
@@ -9,155 +11,161 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
 
-from ..integraciones.cifrado import AES256Crypto
-from ..nucleo.registro_herramientas import Tool
+from ..integraciones.cifrado import CifradorAES256
+from ..nucleo.registro_herramientas import HerramientaBase
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class WriteTool(Tool):
-    def __init__(self):
+
+class HerramientaEscritura(HerramientaBase):
+    def __init__(self) -> None:
         super().__init__(
-            name="write_document",
-            description="Write/modify documents with full formatting support (APA 7th edition)"
+            nombre="escritura",
+            descripcion="Escribe y modifica documentos con soporte de formato APA 7a edicion",
         )
-        self.crypto = AES256Crypto()
-    
-    async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        file_path_raw = params.get("file_path")
-        content_raw = params.get("content")
-        if not isinstance(file_path_raw, str) or not file_path_raw.strip():
-            return {"success": False, "error": "Parametro requerido faltante: file_path"}
-        if content_raw is None:
-            return {"success": False, "error": "Parametro requerido faltante: content"}
-        file_path: str = file_path_raw
-        content: str = str(content_raw)
-        format = params.get("format", "docx")
-        append = params.get("append", False)
-        encrypt = params.get("encrypt", False)
-        password = params.get("password", "")
-        
+        self.cifrador = CifradorAES256()
+
+    async def ejecutar(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        ruta_cruda = parametros.get("ruta_archivo") or parametros.get("file_path")
+        contenido_crudo = (
+            parametros["contenido"]
+            if "contenido" in parametros
+            else parametros.get("content")
+        )
+        if not isinstance(ruta_cruda, str) or not ruta_cruda.strip():
+            return {"success": False, "error": "Parametro requerido faltante: ruta_archivo"}
+        if contenido_crudo is None:
+            return {"success": False, "error": "Parametro requerido faltante: contenido"}
+        ruta_archivo: str = ruta_cruda
+        contenido: str = str(contenido_crudo)
+        formato = parametros.get("formato") or parametros.get("format", "docx")
+        anexar = parametros.get("anexar", parametros.get("append", False))
+        cifrar = parametros.get("cifrar", parametros.get("encrypt", False))
+        contrasena = parametros.get("contrasena", parametros.get("password", ""))
+
         try:
-            path = Path(file_path)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            
-            if format == "docx":
-                await self._write_docx(file_path, content, append)
-            elif format == "md" or format == "txt":
-                mode = "a" if append else "w"
-                async with aiofiles.open(file_path, mode, encoding="utf-8") as f:
-                    await f.write(content)
+            ruta = Path(ruta_archivo)
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+
+            if formato == "docx":
+                await self._escribir_docx(ruta_archivo, contenido, bool(anexar))
+            elif formato in ("md", "txt"):
+                modo = "a" if anexar else "w"
+                async with aiofiles.open(ruta_archivo, modo, encoding="utf-8") as archivo:
+                    await archivo.write(contenido)
             else:
-                return {"success": False, "error": f"Unsupported format: {format}"}
-            
-            if not path.exists():
+                return {"success": False, "error": f"Formato no soportado: {formato}"}
+
+            if not ruta.exists():
                 return {
-                    "success": False, 
-                    "error": f"Archivo no se creó en {file_path}",
-                    "debug": {"attempted_path": file_path}
+                    "success": False,
+                    "error": f"Archivo no se creo en {ruta_archivo}",
+                    "debug": {"attempted_path": ruta_archivo},
                 }
-            
-            file_size = path.stat().st_size
-            if file_size == 0:
+
+            tamano_archivo = ruta.stat().st_size
+            if tamano_archivo == 0:
                 return {
-                    "success": False, 
-                    "error": "Archivo creado pero vacío (0 bytes)"
+                    "success": False,
+                    "error": "Archivo creado pero vacio (0 bytes)",
                 }
-            
-            if encrypt and password:
-                encrypted_path = await self.crypto.encrypt_file(file_path, password)
+
+            if cifrar and contrasena:
+                ruta_cifrada = await self.cifrador.cifrar_archivo(ruta_archivo, contrasena)
                 return {
                     "success": True,
                     "data": {
-                        "path": encrypted_path,
+                        "path": ruta_cifrada,
                         "encrypted": True,
-                        "original_size": path.stat().st_size
-                    }
+                        "original_size": ruta.stat().st_size,
+                    },
                 }
-            
+
             return {
                 "success": True,
                 "data": {
-                    "path": str(path),
-                    "format": format,
-                    "size_bytes": path.stat().st_size
-                }
+                    "path": str(ruta),
+                    "format": formato,
+                    "size_bytes": ruta.stat().st_size,
+                },
             }
-        
-        except Exception as e:
-            log.error("write_error", error=str(e), file_path=file_path)
-            return {"success": False, "error": str(e)}
-    
-    async def _write_docx(self, file_path: str, content: str, append: bool):
-        if append and Path(file_path).exists():
-            doc = Document(file_path)
+
+        except Exception as error:
+            registro.error("error_escritura", error=str(error), ruta_archivo=ruta_archivo)
+            return {"success": False, "error": str(error)}
+
+    async def _escribir_docx(self, ruta_archivo: str, contenido: str, anexar: bool) -> None:
+        if anexar and Path(ruta_archivo).exists():
+            documento = Document(ruta_archivo)
         else:
-            doc = Document()
-            # Configurar márgenes de 1 pulgada (2.54 cm) para APA 7
-            for section in doc.sections:
-                section.top_margin = Inches(1)
-                section.bottom_margin = Inches(1)
-                section.left_margin = Inches(1)
-                section.right_margin = Inches(1)
-                
-                # Número de página en el encabezado alineado a la derecha (hijo directo de w:p)
-                header = section.header
-                hp = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
-                hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                fldSimple = parse_xml(
+            documento = Document()
+            # Configurar margenes de 1 pulgada (2.54 cm) para APA 7
+            for seccion in documento.sections:
+                seccion.top_margin = Inches(1)
+                seccion.bottom_margin = Inches(1)
+                seccion.left_margin = Inches(1)
+                seccion.right_margin = Inches(1)
+
+                # Numero de pagina en el encabezado alineado a la derecha (hijo directo de w:p)
+                encabezado = seccion.header
+                parrafo_enc = (
+                    encabezado.paragraphs[0]
+                    if encabezado.paragraphs
+                    else encabezado.add_paragraph()
+                )
+                parrafo_enc.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                campo_pagina = parse_xml(
                     r'<w:fldSimple %s w:instr="PAGE">'
-                    r'<w:r>'
-                    r'<w:rPr>'
+                    r"<w:r>"
+                    r"<w:rPr>"
                     r'<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
                     r'<w:sz w:val="24"/>'
                     r'<w:szCs w:val="24"/>'
-                    r'</w:rPr>'
-                    r'<w:t>1</w:t>'
-                    r'</w:r>'
-                    r'</w:fldSimple>' % nsdecls('w')
+                    r"</w:rPr>"
+                    r"<w:t>1</w:t>"
+                    r"</w:r>"
+                    r"</w:fldSimple>" % nsdecls("w")
                 )
-                hp._p.append(fldSimple)
+                parrafo_enc._p.append(campo_pagina)
 
             # Estilo Normal base APA 7
-            estilo_normal = doc.styles['Normal']
-            estilo_normal.font.name = 'Times New Roman'
+            estilo_normal = documento.styles["Normal"]
+            estilo_normal.font.name = "Times New Roman"
             estilo_normal.font.size = Pt(12)
             estilo_normal.font.color.rgb = RGBColor(0, 0, 0)
-        
-        for paragraph_text in content.split("\n\n"):
-            p_limpio = paragraph_text.strip()
+
+        for texto_parrafo in contenido.split("\n\n"):
+            p_limpio = texto_parrafo.strip()
             if not p_limpio:
                 continue
 
             # Mapeo de niveles APA 7 estricto
             if p_limpio.startswith("# "):
-                # Nivel 1: Centrado, Negrita, Times New Roman 12pt
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p.paragraph_format.line_spacing = 2.0
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(0)
                 r = p.add_run(p_limpio[2:].strip())
                 r.bold = True
-                r.font.name = 'Times New Roman'
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
 
             elif p_limpio.startswith("## "):
-                # Nivel 2: Izquierda, Negrita, Times New Roman 12pt
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.line_spacing = 2.0
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(0)
                 r = p.add_run(p_limpio[3:].strip())
                 r.bold = True
-                r.font.name = 'Times New Roman'
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
 
             elif p_limpio.startswith("### "):
-                # Nivel 3: Izquierda, Negrita, Cursiva, Times New Roman 12pt
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.line_spacing = 2.0
                 p.paragraph_format.space_before = Pt(0)
@@ -165,16 +173,15 @@ class WriteTool(Tool):
                 r = p.add_run(p_limpio[4:].strip())
                 r.bold = True
                 r.italic = True
-                r.font.name = 'Times New Roman'
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
 
             elif p_limpio.startswith("#### "):
-                # Nivel 4: Sangría 0.5", Negrita, punto final
                 txt = p_limpio[5:].strip()
                 if not txt.endswith("."):
                     txt += "."
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.first_line_indent = Inches(0.5)
                 p.paragraph_format.line_spacing = 2.0
@@ -182,16 +189,15 @@ class WriteTool(Tool):
                 p.paragraph_format.space_after = Pt(0)
                 r = p.add_run(txt)
                 r.bold = True
-                r.font.name = 'Times New Roman'
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
 
             elif p_limpio.startswith("##### "):
-                # Nivel 5: Sangría 0.5", Negrita, Cursiva, punto final
                 txt = p_limpio[6:].strip()
                 if not txt.endswith("."):
                     txt += "."
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.first_line_indent = Inches(0.5)
                 p.paragraph_format.line_spacing = 2.0
@@ -200,21 +206,20 @@ class WriteTool(Tool):
                 r = p.add_run(txt)
                 r.bold = True
                 r.italic = True
-                r.font.name = 'Times New Roman'
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
 
             else:
-                # Párrafo Normal APA 7: Sangría 0.5", Interlineado Doble
-                p = doc.add_paragraph()
+                p = documento.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.first_line_indent = Inches(0.5)
                 p.paragraph_format.line_spacing = 2.0
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(0)
-                r = p.add_run(paragraph_text)
-                r.font.name = 'Times New Roman'
+                r = p.add_run(texto_parrafo)
+                r.font.name = "Times New Roman"
                 r.font.size = Pt(12)
                 r.font.color.rgb = RGBColor(0, 0, 0)
-        
-        doc.save(file_path)
+
+        documento.save(ruta_archivo)

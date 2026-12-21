@@ -22,7 +22,7 @@
       ],
       "archivo": "cifrar_documento.json",
       "nombre": "cifrar_documento",
-      "resumen": "Encrypt documents with AES-256 and PBKDF2."
+      "resumen": "Cifra documentos con AES-256-GCM y derivacion PBKDF2."
     },
     {
       "alias_obsoletos": [
@@ -112,7 +112,7 @@
       ],
       "archivo": "escribir_documento.json",
       "nombre": "escribir_documento",
-      "resumen": "Write or modify documents with full formatting support."
+      "resumen": "Escribe o modifica documentos con soporte completo de formato."
     },
     {
       "archivo": "exportar_a_markdown.json",
@@ -440,7 +440,7 @@
       ],
       "archivo": "transformar_documento.json",
       "nombre": "transformar_documento",
-      "resumen": "Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD."
+      "resumen": "Convierte entre formatos de documento (por ejemplo, DOCX a PDF o Markdown)."
     },
     {
       "alias_obsoletos": [

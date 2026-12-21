@@ -1,22 +1,17 @@
 from .humanizador import humanizar_documento_completo
-from .motor_docx import DocxSurgeon, MotorDocx
-from .motor_pptx import MotorPptx, PptxSurgeon
-from .motor_xlsx import CirujanoXlsx, ExcelSurgeon, MotorXlsx, XlsxSurgeon
-from .plantillas_apa import TEMPLATE_CATALOG
-from .utilidades import NS, get_logger
+from .motor_docx import MotorDocx
+from .motor_pptx import MotorPptx
+from .motor_xlsx import MotorXlsx
+from .plantillas_apa import CATALOGO_PLANTILLAS
+from .utilidades import NS, obtener_registro
 
 __all__ = [
     "NS",
-    "TEMPLATE_CATALOG",
+    "CATALOGO_PLANTILLAS",
     "MotorDocx",
     "MotorPptx",
     "MotorXlsx",
-    "DocxSurgeon",
-    "PptxSurgeon",
-    "XlsxSurgeon",
-    "CirujanoXlsx",
-    "ExcelSurgeon",
-    "get_logger",
+    "obtener_registro",
     "humanizar_documento_completo",
 ]
 __version__ = "1.1.0"

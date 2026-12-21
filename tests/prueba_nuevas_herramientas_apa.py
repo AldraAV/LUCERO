@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from lucero.humanizador import humanizar_documento_completo, llamar_llm_humanizador
-from lucero.motor_docx import DocxSurgeon
+from lucero.motor_docx import MotorDocx
 from lucero.servidor import (
     editar_titulos,
     ensamblar_documento_maestro,
@@ -132,7 +132,7 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
     assert res_ops["detail"]["operaciones_aplicadas"] == 3
 
     # Verificar estado resultante y rollback atomico ante operacion invalida
-    cirujano = DocxSurgeon(salida)
+    cirujano = MotorDocx(salida)
     tablas = cirujano.tree.findall(f".//{qn('w', 'tbl')}")
     assert len(tablas) == 1
     assert len(tablas[0].findall(qn("w", "tr"))) == 4
@@ -147,7 +147,7 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
         )
     )
     assert res_fallo.get("exito") is False
-    cirujano_post = DocxSurgeon(salida)
+    cirujano_post = MotorDocx(salida)
     texto_post = "".join(cirujano_post.tree.itertext())
     assert "NO_DEBE_GUARDARSE" not in texto_post
 
@@ -178,7 +178,7 @@ def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Pat
     )
     assert res_gest["success"] is True
 
-    cirujano = DocxSurgeon(docx_academico)
+    cirujano = MotorDocx(docx_academico)
     parrafos = ["".join(p.itertext()).strip() for p in cirujano.tree.findall(f".//{qn('w', 'p')}")]
     assert parrafos.count("2.5.3 Duplicado") == 1
     assert "1.1 Contexto" in parrafos
@@ -253,7 +253,7 @@ def test_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
         )
     )
     assert res2["success"] is True
-    cirujano = DocxSurgeon(ruta)
+    cirujano = MotorDocx(ruta)
     textos = ["".join(p.itertext()).strip() for p in cirujano.tree.findall(f".//{qn('w', 'p')}")]
     assert textos.count("ÍNDICE") <= 1
 

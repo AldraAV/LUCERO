@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .utilidades import get_logger
+from .utilidades import obtener_registro
 
 # Rutas internas hacia ppt_master_integration
 RUTA_LUCERO = Path(__file__).resolve().parent.parent
@@ -79,10 +79,10 @@ try:
 except ImportError:
     pass
 
-registro = get_logger("lucero.pptx_surgeon")
+registro = obtener_registro("lucero.motor_pptx")
 
 
-class PptxSurgeon:
+class MotorPptx:
     """Motor quirurgico para presentaciones PowerPoint (.pptx).
     Permite inspeccionar diapositivas, reemplazar texto preservando formato exacto,
     inyectar imagenes/formulas metricamente, y orquestar herramientas de PPT-Master."""
@@ -98,7 +98,7 @@ class PptxSurgeon:
             if Presentation is None:
                 raise RuntimeError("python-pptx no esta instalado en el entorno.")
             self._presentacion = Presentation(str(self.ruta))
-            registro.info("PptxSurgeon cargado para presentacion: %s", self.ruta.name)
+            registro.info("MotorPptx cargado para presentacion: %s", self.ruta.name)
 
     @property
     def presentacion(self) -> Any:
@@ -387,7 +387,3 @@ class PptxSurgeon:
             "total_svgs": len(archivos_generados),
             "archivos": archivos_generados
         }
-
-
-# Alias soberano en espanol
-MotorPptx = PptxSurgeon

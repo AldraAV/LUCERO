@@ -1,5 +1,5 @@
 {
-  "description": "Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD.",
+  "description": "Convierte entre formatos de documento (por ejemplo, DOCX a PDF o Markdown).",
   "name": "transformar_documento",
   "parameters": {
     "properties": {

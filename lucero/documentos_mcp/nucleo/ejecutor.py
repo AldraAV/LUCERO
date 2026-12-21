@@ -1,63 +1,69 @@
+"""Ejecutor central de herramientas del submodulo documentos_mcp."""
+
 import sys
 from typing import Any
 
 import structlog
 
-from ..herramientas.herramienta_cifrado import EncryptTool
-from ..herramientas.herramienta_escritura import WriteTool
-from ..herramientas.herramienta_lectura import ReadTool
-from ..herramientas.herramienta_markitdown import MarkitdownTool
-from ..herramientas.herramienta_ppt_master import PptMasterTool
-from ..herramientas.herramienta_transformacion import TransformTool
-from .registro_herramientas import Tool
+from ..herramientas.herramienta_cifrado import HerramientaCifrado
+from ..herramientas.herramienta_escritura import HerramientaEscritura
+from ..herramientas.herramienta_lectura import HerramientaLectura
+from ..herramientas.herramienta_markitdown import HerramientaMarkitdown
+from ..herramientas.herramienta_ppt_master import HerramientaPptMaster
+from ..herramientas.herramienta_transformacion import HerramientaTransformacion
+from .registro_herramientas import HerramientaBase
 
 structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class ToolExecutor:
-    def __init__(self):
-        self._tools: dict[str, Tool] = {}
-        self._register_default_tools()
 
-    def _register_default_tools(self):
-        self.register_tool(ReadTool())
-        self.register_tool(WriteTool())
-        self.register_tool(TransformTool())
-        self.register_tool(EncryptTool())
-        self.register_tool(PptMasterTool())
-        self.register_tool(MarkitdownTool())
+class EjecutorHerramientas:
+    """Registro y despachador de herramientas internas de documentos."""
 
-    def register_tool(self, tool: Tool):
-        self._tools[tool.name] = tool
-        log.info("tool_registered", tool_name=tool.name)
+    def __init__(self) -> None:
+        self._herramientas: dict[str, HerramientaBase] = {}
+        self._registrar_herramientas_predeterminadas()
 
-    async def execute(
+    def _registrar_herramientas_predeterminadas(self) -> None:
+        self.registrar_herramienta(HerramientaLectura())
+        self.registrar_herramienta(HerramientaEscritura())
+        self.registrar_herramienta(HerramientaTransformacion())
+        self.registrar_herramienta(HerramientaCifrado())
+        self.registrar_herramienta(HerramientaPptMaster())
+        self.registrar_herramienta(HerramientaMarkitdown())
+
+    def registrar_herramienta(self, herramienta: HerramientaBase) -> None:
+        self._herramientas[herramienta.nombre] = herramienta
+        registro.info("herramienta_registrada", herramienta=herramienta.nombre)
+
+    async def ejecutar(
         self,
-        platform_or_tool: str,
-        tool_name: str | None = None,
-        params: dict[str, Any] | None = None,
-        **kwargs: Any
+        plataforma_o_herramienta: str,
+        nombre_herramienta: str | None = None,
+        parametros: dict[str, Any] | None = None,
+        **kwargs: Any,
     ) -> dict[str, Any]:
-        if tool_name is None:
-            # Invocación directa: execute(tool_name, params)
-            target_tool = platform_or_tool
-            target_params = params or kwargs or {}
+        if nombre_herramienta is None:
+            herramienta_objetivo = plataforma_o_herramienta
+            parametros_objetivo = parametros or kwargs or {}
         else:
-            # Invocación con plataforma: execute(platform, tool_name, params)
-            target_tool = tool_name
-            target_params = params or kwargs or {}
+            herramienta_objetivo = nombre_herramienta
+            parametros_objetivo = parametros or kwargs or {}
 
-        if target_tool not in self._tools:
+        if herramienta_objetivo not in self._herramientas:
             return {
                 "success": False,
-                "error": f"Tool '{target_tool}' not found."
+                "error": f"Herramienta '{herramienta_objetivo}' no encontrada.",
             }
 
-        tool = self._tools[target_tool]
-        return await tool.execute_with_timing(target_params)
+        herramienta = self._herramientas[herramienta_objetivo]
+        return await herramienta.ejecutar_con_medicion(parametros_objetivo)
 
-    def get_schemas(self, platform: str) -> list[dict[str, Any]]:
-        return [tool.to_schema(platform) for tool in self._tools.values()]
+    def obtener_esquemas(self, plataforma: str) -> list[dict[str, Any]]:
+        return [
+            herramienta.a_esquema(plataforma)
+            for herramienta in self._herramientas.values()
+        ]

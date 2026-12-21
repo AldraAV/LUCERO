@@ -1,6 +1,9 @@
+"""Herramienta interna de generacion de presentaciones PPTX via ppt-master."""
+
 import asyncio
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -8,118 +11,135 @@ from typing import Any
 
 import structlog
 
-from ..nucleo.registro_herramientas import Tool
+from ..nucleo.registro_herramientas import HerramientaBase
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class PptMasterTool(Tool):
-    def __init__(self):
+
+class HerramientaPptMaster(HerramientaBase):
+    def __init__(self) -> None:
         super().__init__(
-            name="generar_presentacion_elite",
-            description="Genera una presentación nativa de alta calidad (.pptx) usando el orquestador ppt-master con estética del Aldraverse."
+            nombre="generar_presentacion_elite",
+            descripcion=(
+                "Genera una presentacion nativa de alta calidad (.pptx) usando el "
+                "orquestador ppt-master con estetica del Aldraverso."
+            ),
         )
-    
-    async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        content = params.get("content")
-        if not content:
-            return {"success": False, "error": "El parámetro 'content' es requerido."}
-            
-        topic = params.get("topic", "Presentación")
-        num_slides = params.get("num_slides", 5)
-        
-        # Obtener API Key del entorno (Aldraverse standard)
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            return {"success": False, "error": "GEMINI_API_KEY no configurado en el entorno de LUCERO."}
-            
+
+    async def ejecutar(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        contenido = parametros.get("contenido") or parametros.get("content")
+        if not contenido:
+            return {"success": False, "error": "El parametro 'contenido' es requerido."}
+
+        tema = parametros.get("tema") or parametros.get("topic", "Presentacion")
+        num_diapositivas = parametros.get(
+            "num_diapositivas", parametros.get("num_slides", 5)
+        )
+
+        clave_api = os.getenv("GEMINI_API_KEY")
+        if not clave_api:
+            return {
+                "success": False,
+                "error": "GEMINI_API_KEY no configurado en el entorno de LUCERO.",
+            }
+
         try:
-            # Crear directorio temporal para el proyecto ppt-master
-            temp_dir = tempfile.mkdtemp(prefix="ppt_master_")
-            svg_out_dir = Path(temp_dir) / "svg_output"
-            svg_out_dir.mkdir(exist_ok=True)
-            
-            # 1. Llamar a Gemini para generar los SVGs
-            log.info("ppt_master.generando_svgs", num_slides=num_slides)
-            svgs_generados = await self._generar_svgs_gemini(api_key, topic, content, num_slides)
-            
-            if not svgs_generados:
-                return {"success": False, "error": "Gemini no generó ningún código SVG válido."}
-                
-            # 2. Guardar los SVGs en svg_output
-            for i, svg_content in enumerate(svgs_generados):
-                page_num = str(i + 1).zfill(2)
-                file_path = svg_out_dir / f"page_{page_num}.svg"
-                file_path.write_text(svg_content, encoding="utf-8")
-                
-            # 3. Compilar con svg_to_pptx.py de ppt-master
-            output_pptx = Path(temp_dir) / f"{topic.replace(' ', '_')}.pptx"
-            
-            # Asumimos que ppt_master_integration está en la raíz de LUCERO
-            lucero_root = Path(__file__).parent.parent.parent.parent
-            svg_to_pptx_script = lucero_root / "ppt_master_integration" / "skills" / "ppt-master" / "scripts" / "svg_to_pptx.py"
-            
-            if not svg_to_pptx_script.exists():
-                return {"success": False, "error": f"No se encontró svg_to_pptx.py en {svg_to_pptx_script}"}
-                
-            cmd = [
-                "python", str(svg_to_pptx_script),
-                "--input", str(temp_dir),
-                "--output", str(output_pptx)
-            ]
-            
-            log.info("ppt_master.compilando_pptx", cmd=" ".join(cmd))
-            
-            # Ejecutar de forma asíncrona
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
+            directorio_temporal = tempfile.mkdtemp(prefix="ppt_master_")
+            directorio_svg = Path(directorio_temporal) / "svg_output"
+            directorio_svg.mkdir(exist_ok=True)
+
+            registro.info("ppt_master.generando_svgs", num_diapositivas=num_diapositivas)
+            svgs_generados = await self._generar_svgs_gemini(
+                clave_api, tema, contenido, num_diapositivas
             )
-            stdout, stderr = await process.communicate()
-            
-            if process.returncode != 0:
-                log.error("ppt_master.error_compilacion", stderr=stderr.decode())
+
+            if not svgs_generados:
+                return {"success": False, "error": "Gemini no genero ningun codigo SVG valido."}
+
+            for indice, contenido_svg in enumerate(svgs_generados):
+                numero_pagina = str(indice + 1).zfill(2)
+                archivo_svg = directorio_svg / f"page_{numero_pagina}.svg"
+                archivo_svg.write_text(contenido_svg, encoding="utf-8")
+
+            salida_pptx = Path(directorio_temporal) / f"{tema.replace(' ', '_')}.pptx"
+
+            raiz_lucero = Path(__file__).parent.parent.parent.parent
+            script_svg_a_pptx = (
+                raiz_lucero
+                / "ppt_master_integration"
+                / "skills"
+                / "ppt-master"
+                / "scripts"
+                / "svg_to_pptx.py"
+            )
+
+            if not script_svg_a_pptx.exists():
+                return {
+                    "success": False,
+                    "error": f"No se encontro svg_to_pptx.py en {script_svg_a_pptx}",
+                }
+
+            comando = [
+                "python",
+                str(script_svg_a_pptx),
+                "--input",
+                str(directorio_temporal),
+                "--output",
+                str(salida_pptx),
+            ]
+
+            registro.info("ppt_master.compilando_pptx", comando=" ".join(comando))
+
+            proceso = await asyncio.create_subprocess_exec(
+                *comando,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            _, stderr = await proceso.communicate()
+
+            if proceso.returncode != 0:
+                registro.error("ppt_master.error_compilacion", stderr=stderr.decode())
                 return {"success": False, "error": f"Error al compilar PPTX: {stderr.decode()}"}
-                
-            # Mover a una ruta accesible
-            final_path = lucero_root / f"presentacion_elite_{topic.replace(' ', '_')}.pptx"
-            import shutil
-            shutil.copy(str(output_pptx), str(final_path))
-            
+
+            ruta_final = raiz_lucero / f"presentacion_elite_{tema.replace(' ', '_')}.pptx"
+            shutil.copy(str(salida_pptx), str(ruta_final))
+
             return {
                 "success": True,
                 "data": {
-                    "output_path": str(final_path),
+                    "output_path": str(ruta_final),
                     "slides_generated": len(svgs_generados),
-                    "credits": "Powered by ppt-master (Hugohe3) & Gemini 3.1"
-                }
+                    "credits": "Powered by ppt-master (Hugohe3) & Gemini 3.1",
+                },
             }
-            
-        except Exception as e:
-            log.error("ppt_master_error", error=str(e))
-            return {"success": False, "error": str(e)}
 
-    async def _generar_svgs_gemini(self, api_key: str, topic: str, content: str, num_slides: int):
+        except Exception as error:
+            registro.error("error_ppt_master", error=str(error))
+            return {"success": False, "error": str(error)}
+
+    async def _generar_svgs_gemini(
+        self, clave_api: str, tema: str, contenido: str, num_diapositivas: int
+    ) -> list[str]:
         from google import genai
         from google.genai import types
-        
-        client = genai.Client(api_key=api_key)
-        
-        system_prompt = f"""
-Eres un diseñador experto (ppt-master Strategist & Executor) del 'Aldraverse'. 
-Tu objetivo es transformar el contenido proporcionado en {num_slides} páginas de presentación, devolviendo EXCLUSIVAMENTE código SVG para cada diapositiva.
 
-### REGLAS INAPELABLES DEL ALDRAVERSE:
-1. **Idioma Estricto**: Todo el texto debe estar en Español Soberano (sin Title Case anglosajón ni verbos inflados de IA).
-2. **Tipografías (Canon Tipográfico Soberano)**: 
-   - Títulos y encabezados modernos: `Montserrat` o `Futura` (o `Baskerville` / `Garamond` para corte editorial). Queda PROHIBIDA `Space Grotesk`.
+        cliente = genai.Client(api_key=clave_api)
+
+        instruccion_sistema = f"""
+Eres un disenador experto (ppt-master Strategist & Executor) del 'Aldraverso'.
+Tu objetivo es transformar el contenido proporcionado en {num_diapositivas} paginas de presentacion, devolviendo EXCLUSIVAMENTE codigo SVG para cada diapositiva.
+
+### REGLAS INAPELABLES DEL ALDRAVERSO:
+1. **Idioma Estricto**: Todo el texto debe estar en Espanol Soberano (sin Title Case anglosajon ni verbos inflados de IA).
+2. **Tipografias (Canon Tipografico Soberano)**:
+   - Titulos y encabezados modernos: `Montserrat` o `Futura` (o `Baskerville` / `Garamond` para corte editorial). Queda PROHIBIDA `Space Grotesk`.
    - Texto base y descripciones: `Roboto` o `Helvetica`.
-   - Datos tabulares numéricos y métricas: `JetBrains Mono`.
+   - Datos tabulares numericos y metricas: `JetBrains Mono`.
 3. **Colores (Aurora Visual Aesthetics / Paleta de la Nube)**:
-   - Colores principales Aurora: Obsidiana Profunda (`#04060A`), Ámbar Sunlight (`#F59E0B`), Cherry & Lava (`#E11D48`), Jade (`#10B981`).
-   - PROHIBIDO usar púrpura/índigo (Purple Ban) o líneas decorativas bajo los títulos.
+   - Colores principales Aurora: Obsidiana Profunda (`#04060A`), Ambar Sunlight (`#F59E0B`), Cherry & Lava (`#E11D48`), Jade (`#10B981`).
+   - PROHIBIDO usar purpura/indigo (Purple Ban) o lineas decorativas bajo los titulos.
 4. **Dimensiones**: Cada SVG debe ser `<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">`
-5. **Formato de Respuesta**: 
+5. **Formato de Respuesta**:
    Debes devolver CADA diapositiva envuelta en etiquetas:
    ```xml
    <slide>
@@ -128,38 +148,34 @@ Tu objetivo es transformar el contenido proporcionado en {num_slides} páginas d
    </svg>
    </slide>
    ```
-   Genera exactamente {num_slides} bloques <slide>. NO incluyas explicaciones, solo XML.
+   Genera exactamente {num_diapositivas} bloques <slide>. NO incluyas explicaciones, solo XML.
 """
 
-        user_prompt = f"Tema: {topic}\n\nContenido base:\n{content}"
-        
-        model_id = "gemini-2.5-pro"
+        solicitud_usuario = f"Tema: {tema}\n\nContenido base:\n{contenido}"
+        identificador_modelo = "gemini-2.5-pro"
 
         try:
-            response = await asyncio.to_thread(
-                client.models.generate_content,
-                model=model_id,
-                contents=user_prompt,
+            respuesta = await asyncio.to_thread(
+                cliente.models.generate_content,
+                model=identificador_modelo,
+                contents=solicitud_usuario,
                 config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.3
-                )
+                    system_instruction=instruccion_sistema,
+                    temperature=0.3,
+                ),
             )
-            response_text = response.text
-        except Exception as e:
-            # Fallback a gemini-2.0-flash si 2.5-pro no está disponible
-            log.warning("ppt_master.fallback_model", error=str(e))
-            response = await asyncio.to_thread(
-                client.models.generate_content,
+            texto_respuesta = respuesta.text or ""
+        except Exception as error:
+            registro.warning("ppt_master.respaldo_modelo", error=str(error))
+            respuesta = await asyncio.to_thread(
+                cliente.models.generate_content,
                 model="gemini-2.0-flash",
-                contents=user_prompt,
+                contents=solicitud_usuario,
                 config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.3
-                )
+                    system_instruction=instruccion_sistema,
+                    temperature=0.3,
+                ),
             )
-            response_text = response.text
+            texto_respuesta = respuesta.text or ""
 
-        # Extraer los SVGs
-        svgs = re.findall(r'<svg.*?</svg>', response_text, re.DOTALL)
-        return svgs
+        return re.findall(r"<svg.*?</svg>", texto_respuesta, re.DOTALL)

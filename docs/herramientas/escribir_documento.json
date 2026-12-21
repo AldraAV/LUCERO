@@ -1,5 +1,5 @@
 {
-  "description": "Write or modify documents with full formatting support.",
+  "description": "Escribe o modifica documentos con soporte completo de formato.",
   "name": "escribir_documento",
   "parameters": {
     "properties": {

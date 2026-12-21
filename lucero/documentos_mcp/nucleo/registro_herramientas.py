@@ -1,3 +1,5 @@
+"""Clase base para herramientas de documentos en documentos_mcp."""
+
 import sys
 import time
 from abc import ABC, abstractmethod
@@ -9,79 +11,76 @@ structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class Tool(ABC):
-    """Base class for all document tools."""
-    
-    def __init__(self, name: str, description: str):
-        self.name = name
-        self.description = description
-    
+
+class HerramientaBase(ABC):
+    """Clase base para todas las herramientas de documentos."""
+
+    def __init__(self, nombre: str, descripcion: str) -> None:
+        self.nombre = nombre
+        self.descripcion = descripcion
+
     @abstractmethod
-    async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Execute the tool. Must return dict with 'success', 'data', 'error'."""
-    
-    async def execute_with_timing(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Execute with timing & logging."""
-        start = time.time()
+    async def ejecutar(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        """Ejecuta la herramienta y devuelve un diccionario con success, data y error."""
+
+    async def ejecutar_con_medicion(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        """Ejecuta la herramienta midiendo tiempo y registrando resultado."""
+        inicio = time.time()
         try:
-            result = await self.execute(params)
-            elapsed = (time.time() - start) * 1000
-            
-            log.info(
-                "tool_executed",
-                tool_name=self.name,
-                elapsed_ms=elapsed,
-                success=result.get("success", False),
+            resultado = await self.ejecutar(parametros)
+            transcurrido_ms = (time.time() - inicio) * 1000
+
+            registro.info(
+                "herramienta_ejecutada",
+                herramienta=self.nombre,
+                duracion_ms=transcurrido_ms,
+                exito=resultado.get("success", False),
             )
-            
+
             return {
-                **result,
-                "elapsed_ms": elapsed
+                **resultado,
+                "elapsed_ms": transcurrido_ms,
             }
-        except Exception as e:
-            elapsed = (time.time() - start) * 1000
-            log.error(
-                "tool_error",
-                tool_name=self.name,
-                error=str(e),
-                elapsed_ms=elapsed,
+        except Exception as error:
+            transcurrido_ms = (time.time() - inicio) * 1000
+            registro.error(
+                "error_herramienta",
+                herramienta=self.nombre,
+                error=str(error),
+                duracion_ms=transcurrido_ms,
             )
             raise
 
-    def to_schema(self, platform: str) -> dict[str, Any]:
-        """Convert tool to platform-specific schema."""
-        if platform == "mcp":
-            return self._mcp_schema()
-        elif platform == "groq":
-            return self._groq_schema()
-        elif platform == "gemini":
-            return self._gemini_schema()
-        else:
-            raise ValueError(f"Unknown platform: {platform}")
-    
-    def _mcp_schema(self) -> dict:
+    def a_esquema(self, plataforma: str) -> dict[str, Any]:
+        """Convierte la herramienta al esquema especifico de cada plataforma."""
+        if plataforma == "mcp":
+            return self._esquema_mcp()
+        if plataforma == "groq":
+            return self._esquema_groq()
+        if plataforma == "gemini":
+            return self._esquema_gemini()
+        raise ValueError(f"Plataforma desconocida: {plataforma}")
+
+    def _esquema_mcp(self) -> dict[str, Any]:
         return {
-            "name": self.name,
-            "description": self.description,
-            # Subclasses override with inputSchema
+            "name": self.nombre,
+            "description": self.descripcion,
         }
-    
-    def _groq_schema(self) -> dict:
+
+    def _esquema_groq(self) -> dict[str, Any]:
         return {
             "type": "function",
             "function": {
-                "name": self.name,
-                "description": self.description,
-                # Subclasses provide parameters
-            }
+                "name": self.nombre,
+                "description": self.descripcion,
+            },
         }
-    
-    def _gemini_schema(self) -> dict:
+
+    def _esquema_gemini(self) -> dict[str, Any]:
         return {
             "type": "FUNCTION_DECLARATION",
-            "name": self.name,
-            "description": self.description,
-            # Subclasses provide parameters
+            "name": self.nombre,
+            "description": self.descripcion,
         }

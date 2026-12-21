@@ -1,5 +1,5 @@
 {
-  "description": "Encrypt documents with AES-256 and PBKDF2.",
+  "description": "Cifra documentos con AES-256-GCM y derivacion PBKDF2.",
   "name": "cifrar_documento",
   "parameters": {
     "properties": {

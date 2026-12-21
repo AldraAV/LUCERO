@@ -15,24 +15,24 @@ from typing import Any
 
 from lxml import etree
 
-from .utilidades import NS, JsonDict, get_logger, qn, validate_docx
+from .utilidades import NS, DiccionarioJson, obtener_registro, qn, validar_docx
 
-log = get_logger("aldradoc.surgeon")
+registro = obtener_registro("lucero.motor_docx")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONSTANTES
 # ─────────────────────────────────────────────────────────────────────────────
-WORD_DOCUMENT  = "word/document.xml"
-WORD_RELS      = "word/_rels/document.xml.rels"
-CONTENT_TYPES  = "[Content_Types].xml"
-REQUIRED_PARTS = {WORD_DOCUMENT, CONTENT_TYPES}
+DOCUMENTO_WORD  = "word/document.xml"
+RELACIONES_WORD      = "word/_rels/document.xml.rels"
+TIPOS_CONTENIDO  = "[Content_Types].xml"
+PARTES_REQUERIDAS = {DOCUMENTO_WORD, TIPOS_CONTENIDO}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CLASE PRINCIPAL
 # ─────────────────────────────────────────────────────────────────────────────
 
-class DocxSurgeon:
+class MotorDocx:
     """
     Abre un .docx en memoria, expone el árbol XML como lxml.Element
     y permite cirugías XPath sin reescribir partes intactas del ZIP.
@@ -40,42 +40,42 @@ class DocxSurgeon:
 
     def __init__(self, docx_path: str | Path) -> None:
         self.path = Path(docx_path)
-        validate_docx(self.path)
+        validar_docx(self.path)
         self._zip_bytes: bytes = self.path.read_bytes()
         self._tree: etree._Element | None = None
         self._rels_tree: etree._Element | None = None
         self._content_types_tree: etree._Element | None = None
         self._dirty: bool = False
         self.pending_writes: dict[str, bytes] = {}
-        log.info("DocxSurgeon inicializado para: %s", self.path.name)
+        registro.info("MotorDocx inicializado para: %s", self.path.name)
 
     # ── Propiedad lazy: árbol del document.xml ────────────────────────────────
     @property
     def tree(self) -> etree._Element:
         if self._tree is None:
-            self._tree = self._load_xml(WORD_DOCUMENT)
-            log.debug("document.xml parseado (%d nodos raíz)", len(self._tree))
+            self._tree = self._cargar_xml(DOCUMENTO_WORD)
+            registro.debug("document.xml parseado (%d nodos raíz)", len(self._tree))
         return self._tree
 
     @property
     def rels_tree(self) -> etree._Element:
         if self._rels_tree is None:
-            self._rels_tree = self._load_xml(WORD_RELS)
+            self._rels_tree = self._cargar_xml(RELACIONES_WORD)
         return self._rels_tree
 
     @property
-    def content_types_tree(self) -> etree._Element:
+    def arbol_tipos_contenido(self) -> etree._Element:
         if self._content_types_tree is None:
-            self._content_types_tree = self._load_xml(CONTENT_TYPES)
+            self._content_types_tree = self._cargar_xml(TIPOS_CONTENIDO)
         return self._content_types_tree
 
-    def _ensure_content_type(self, extension: str, content_type: str) -> None:
+    def _asegurar_tipo_contenido(self, extension: str, content_type: str) -> None:
         """
         Asegura que la extension tenga su tipo MIME registrado en [Content_Types].xml.
         Previene excepciones de KeyError en visores OOXML y python-docx.
         """
         ext = extension.lstrip(".").lower()
-        ct_tree = self.content_types_tree
+        ct_tree = self.arbol_tipos_contenido
         ns_ct = "http://schemas.openxmlformats.org/package/2006/content-types"
         for elem in ct_tree.findall(f".//{{{ns_ct}}}Default"):
             if (elem.get("Extension") or "").lower() == ext:
@@ -84,9 +84,9 @@ class DocxSurgeon:
         nuevo_default.set("Extension", ext)
         nuevo_default.set("ContentType", content_type)
         self._dirty = True
-        log.debug("Registrado nuevo Content-Type en [Content_Types].xml: .%s -> %s", ext, content_type)
+        registro.debug("Registrado nuevo Content-Type en [Content_Types].xml: .%s -> %s", ext, content_type)
 
-    def _load_xml(self, member: str) -> etree._Element:
+    def _cargar_xml(self, member: str) -> etree._Element:
         with zipfile.ZipFile(io.BytesIO(self._zip_bytes)) as z:
             raw = z.read(member)
         parser = etree.XMLParser(remove_blank_text=False, recover=True)
@@ -102,18 +102,18 @@ class DocxSurgeon:
 
     # ── Inspección del árbol ──────────────────────────────────────────────────
 
-    def inspect_tree(self, max_paragraphs: int = 100) -> list[JsonDict]:
+    def inspeccionar_arbol(self, max_paragraphs: int = 100) -> list[DiccionarioJson]:
         """
         Devuelve el mapa estructural de párrafos y runs del document.xml.
         Incluye: índice, paraId, estilo, texto completo y runs individuales.
         """
-        log.info("Inspeccionando árbol XML (max %d párrafos)…", max_paragraphs)
+        registro.info("Inspeccionando árbol XML (max %d párrafos)…", max_paragraphs)
         body = self.tree.find(qn("w", "body"))
         if body is None:
             raise RuntimeError("document.xml no contiene <w:body>")
 
         paragraphs = body.findall(f".//{qn('w', 'p')}")[:max_paragraphs]
-        result: list[JsonDict] = []
+        result: list[DiccionarioJson] = []
 
         for idx, para in enumerate(paragraphs):
             # estilo
@@ -128,7 +128,7 @@ class DocxSurgeon:
             para_id = para.get(f"{{{NS['w14']}}}paraId") or para.get(f"{{{NS['w']}}}rsidR")
 
             # runs
-            runs_data: list[JsonDict] = []
+            runs_data: list[DiccionarioJson] = []
             for r_idx, run in enumerate(para.findall(qn("w", "r"))):
                 rpr = run.find(qn("w", "rPr"))
                 if rpr is not None:
@@ -162,7 +162,7 @@ class DocxSurgeon:
                 })
 
             full_text = "".join(rd["text"] for rd in runs_data)
-            log.debug("  p[%d] style=%s text=%r", idx, style_id, full_text[:60])
+            registro.debug("  p[%d] style=%s text=%r", idx, style_id, full_text[:60])
 
             result.append({
                 "para_index": idx,
@@ -173,12 +173,12 @@ class DocxSurgeon:
                 "xpath":      f"(//w:body//w:p)[{idx + 1}]",
             })
 
-        log.info("Inspeccion completada: %d parrafos encontrados", len(result))
+        registro.info("Inspeccion completada: %d parrafos encontrados", len(result))
         return result
 
-    def inspect_images(self) -> list[dict[str, Any]]:
+    def inspeccionar_imagenes(self) -> list[dict[str, Any]]:
         """Extrae todas las imágenes (a:blip o v:imagedata) del documento."""
-        log.info("Inspeccionando imágenes en el documento...")
+        registro.info("Inspeccionando imágenes en el documento...")
         result = []
         
         # Buscar a:blip
@@ -201,7 +201,7 @@ class DocxSurgeon:
                 
         # Deduplicar
         unique_results = list({f"{r['rId']}": r for r in result}.values())
-        log.info("Imágenes encontradas: %s", unique_results)
+        registro.info("Imágenes encontradas: %s", unique_results)
         return unique_results
 
     def texto_parrafo(self, p_node: etree._Element) -> str:
@@ -210,7 +210,7 @@ class DocxSurgeon:
 
     # ── Reemplazo quirúrgico de texto ─────────────────────────────────────────
 
-    def surgical_replace(
+    def reemplazar_quirurgico(
         self,
         target_text: str,
         replacement_text: str,
@@ -225,7 +225,7 @@ class DocxSurgeon:
 
         occurrence: qué aparición reemplazar (1 = primera, 2 = segunda, -1 = todas).
         """
-        log.info("surgical_replace: %r -> %r (occurrence=%d)",
+        registro.info("reemplazar_quirurgico: %r -> %r (occurrence=%d)",
                  target_text, replacement_text, occurrence)
 
         if not isinstance(target_text, str) or target_text == "":
@@ -322,7 +322,7 @@ class DocxSurgeon:
                 count_replaced += 1
                 self._dirty = True
             elif m["tipo"] == "multi":
-                reemplazado = self._replace_fragmented(m["runs"], target_text, replacement_text)
+                reemplazado = self._reemplazar_fragmentado(m["runs"], target_text, replacement_text)
                 if reemplazado:
                     count_replaced += 1
                     self._dirty = True
@@ -334,10 +334,10 @@ class DocxSurgeon:
             "occurrences_replaced": count_replaced,
             "dirty": self._dirty,
         }
-        log.info("surgical_replace completado: %s", result)
+        registro.info("reemplazar_quirurgico completado: %s", result)
         return result
 
-    def _replace_fragmented(
+    def _reemplazar_fragmentado(
         self,
         runs: list[etree._Element],
         target: str,
@@ -371,7 +371,7 @@ class DocxSurgeon:
                 first_t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
             for _, t_el in t_elements[1:]:
                 t_el.text = ""
-            log.info("  [MULTI-RUN] fragmentado resuelto, %d runs fusionados",
+            registro.info("  [MULTI-RUN] fragmentado resuelto, %d runs fusionados",
                      len(t_elements))
             return True
         return False
@@ -456,7 +456,7 @@ class DocxSurgeon:
                         "fallo_en": idx + 1,
                         "error": f"El campo 'objetivo' es obligatorio y no puede estar vacio en la operacion {idx + 1}.",
                     }
-                res = self.surgical_replace(
+                res = self.reemplazar_quirurgico(
                     target_text=objetivo,
                     replacement_text=reemplazo,
                     occurrence=ocurrencia,
@@ -878,7 +878,7 @@ class DocxSurgeon:
                 or tabla.find(f".//{qn('w', 'vMerge')}") is not None)
 
     @staticmethod
-    def _set_texto_celda(tc: Any, texto: Any, negrita: bool | None = None,
+    def _establecer_texto_celda(tc: Any, texto: Any, negrita: bool | None = None,
                          cursiva: bool | None = None, alineacion: str | None = None) -> None:
         """Reemplaza el texto de una celda conservando tcPr, pPr y rPr."""
         texto = "" if texto is None else str(texto)
@@ -1102,7 +1102,7 @@ class DocxSurgeon:
                     celdas = filas[fila - 1].findall(qn("w", "tc"))
                     if columna < 1 or columna > len(celdas):
                         raise ValueError(f"Columna fuera de rango: {columna} (hay {len(celdas)} columnas).")
-                    self._set_texto_celda(
+                    self._establecer_texto_celda(
                         celdas[columna - 1], op.get("texto", ""),
                         op.get("negrita"), op.get("cursiva"), op.get("alineacion"),
                     )
@@ -1120,7 +1120,7 @@ class DocxSurgeon:
                     if len(headers) != len(celdas):
                         raise ValueError(f"Se esperaban {len(celdas)} encabezados y se recibieron {len(headers)}.")
                     for tc, valor in zip(celdas, headers, strict=True):
-                        self._set_texto_celda(tc, valor, negrita=True, alineacion="center")
+                        self._establecer_texto_celda(tc, valor, negrita=True, alineacion="center")
                     aplicadas += 1
                     detalle.append({"tipo": tipo, "tabla": pos + 1, "columnas": len(headers)})
                     continue
@@ -1136,7 +1136,7 @@ class DocxSurgeon:
                     if len(valores) != len(celdas):
                         raise ValueError(f"Se esperaban {len(celdas)} valores y se recibieron {len(valores)}.")
                     for tc, valor in zip(celdas, valores, strict=True):
-                        self._set_texto_celda(
+                        self._establecer_texto_celda(
                             tc, valor,
                             negrita=(True if fila == 1 else None),
                             alineacion=("center" if fila == 1 else None),
@@ -1156,7 +1156,7 @@ class DocxSurgeon:
                         celdas = fila.findall(qn("w", "tc"))
                         if columna < 1 or columna > len(celdas):
                             raise ValueError(f"Columna fuera de rango: {columna} (hay {len(celdas)} columnas).")
-                        self._set_texto_celda(
+                        self._establecer_texto_celda(
                             celdas[columna - 1], valor,
                             negrita=(True if i == 0 else None),
                             alineacion=("center" if i == 0 else None),
@@ -1187,7 +1187,7 @@ class DocxSurgeon:
                     if len(filas) == 1 and negrita is None:
                         negrita = False
                     for tc, valor in zip(nueva.findall(qn("w", "tc")), valores, strict=True):
-                        self._set_texto_celda(tc, valor, negrita=negrita)
+                        self._establecer_texto_celda(tc, valor, negrita=negrita)
                     posicion = op.get("posicion", "final")
                     if posicion in (None, "", "final"):
                         tabla.append(nueva)
@@ -1249,7 +1249,7 @@ class DocxSurgeon:
                         origen = celdas[min(max(columna - 1, 0), len(celdas) - 1)]
                         nueva = copy.deepcopy(origen)
                         texto = encabezado if i == 0 else valores[i - 1]
-                        self._set_texto_celda(
+                        self._establecer_texto_celda(
                             nueva, texto,
                             negrita=(True if i == 0 else False),
                             alineacion=("center" if i == 0 else None),
@@ -1777,7 +1777,7 @@ class DocxSurgeon:
 
         # 1. Reemplazar o insertar hoja de presentación si se especifica
         if ruta_hoja_presentacion and Path(ruta_hoja_presentacion).exists():
-            cirujano_hoja = DocxSurgeon(ruta_hoja_presentacion)
+            cirujano_hoja = MotorDocx(ruta_hoja_presentacion)
             hoja_body = cirujano_hoja.tree.find(qn("w", "body"))
             if hoja_body is not None:
                 parrafos_hoja = [
@@ -1804,7 +1804,7 @@ class DocxSurgeon:
 
         # 2. Inyectar contenido del cuerpo
         if ruta_contenido_cuerpo and Path(ruta_contenido_cuerpo).exists():
-            cirujano_cuerpo = DocxSurgeon(ruta_contenido_cuerpo)
+            cirujano_cuerpo = MotorDocx(ruta_contenido_cuerpo)
             cuerpo_body = cirujano_cuerpo.tree.find(qn("w", "body"))
             if cuerpo_body is not None:
                 # Extraer elementos a partir de ancla_cuerpo_origen o identificador
@@ -1964,7 +1964,7 @@ class DocxSurgeon:
 
         position: 'before' | 'after' | 'replace'
         """
-        log.info("inject_apa_structure: anchor=%r, %d nodos, position=%s",
+        registro.info("inject_apa_structure: anchor=%r, %d nodos, position=%s",
                  anchor_text, len(nodes), position)
 
         body = self.tree.find(qn("w", "body"))
@@ -1984,12 +1984,12 @@ class DocxSurgeon:
             if anchor_text in para_text:
                 anchor_para = child
                 anchor_idx = idx
-                log.debug("Anclaje encontrado en body[%d]: %r", idx, para_text[:80])
+                registro.debug("Anclaje encontrado en body[%d]: %r", idx, para_text[:80])
                 break
 
         if anchor_para is None:
             msg = f"No se encontró ningún párrafo con el texto: {anchor_text!r}"
-            log.error(msg)
+            registro.error(msg)
             return {"success": False, "error": msg}
 
         # Inyectar nodos en el orden correcto
@@ -2014,14 +2014,14 @@ class DocxSurgeon:
             "nodes_injected": len(nodes),
             "anchor_body_index": anchor_idx,
         }
-        log.info("Inyeccion completada: %s", result)
+        registro.info("Inyeccion completada: %s", result)
         return result
 
     # ── Inyección y Reemplazo de Imágenes ─────────────────────────────────────
 
-    def surgical_replace_image(self, r_id: str | None, new_image_path: str | Path, zip_target: str | None = None) -> dict[str, Any]:
+    def reemplazar_imagen_quirurgica(self, r_id: str | None, new_image_path: str | Path, zip_target: str | None = None) -> dict[str, Any]:
         """Sustituye físicamente una imagen en el ZIP. Puede buscar por r_id en document.xml.rels o usar zip_target directo."""
-        log.info("surgical_replace_image: r_id=%r, zip_target=%r, path=%r", r_id, zip_target, new_image_path)
+        registro.info("reemplazar_imagen_quirurgica: r_id=%r, zip_target=%r, path=%r", r_id, zip_target, new_image_path)
         
         if not zip_target:
             if not r_id:
@@ -2045,10 +2045,10 @@ class DocxSurgeon:
         self._dirty = True
         
         result = {"success": True, "r_id": r_id, "replaced_file": zip_target, "bytes_written": len(img_bytes)}
-        log.info("Reemplazo de imagen preparado: %s", result)
+        registro.info("Reemplazo de imagen preparado: %s", result)
         return result
 
-    def surgical_inject_image(
+    def inyectar_imagen_quirurgica(
         self,
         xpath_expr: str,
         new_image_path: str | Path,
@@ -2091,7 +2091,7 @@ class DocxSurgeon:
             "webp": "image/webp",
         }
         mime_type = mapa_mime.get(ext_clean, "image/png")
-        self._ensure_content_type(ext_clean, mime_type)
+        self._asegurar_tipo_contenido(ext_clean, mime_type)
         
         new_rel = etree.SubElement(self.rels_tree, "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship")
         new_rel.set("Id", new_rid)
@@ -2100,7 +2100,7 @@ class DocxSurgeon:
         
         self.pending_writes[zip_target] = img_bytes
         
-        nodes = self.find_by_xpath(xpath_expr)
+        nodes = self.buscar_por_xpath(xpath_expr)
         if not nodes:
             return {"success": False, "error": f"XPath no encontró ningún nodo: {xpath_expr}"}
 
@@ -2111,7 +2111,7 @@ class DocxSurgeon:
             with ImagenPIL.open(io.BytesIO(img_bytes)) as img_obj:
                 ancho_px, alto_px = img_obj.size
         except Exception as err:
-            log.warning("No se pudieron leer dimensiones de la imagen con PIL: %s", err)
+            registro.warning("No se pudieron leer dimensiones de la imagen con PIL: %s", err)
 
         proporcion = ancho_px / max(1, alto_px)
 
@@ -2191,7 +2191,7 @@ class DocxSurgeon:
 
     # ── Mutación Quirúrgica de Estilos (Full Format Control) ──────────────────
 
-    def surgical_style_edit(
+    def editar_estilo_quirurgico(
         self,
         xpath_expr: str,
         properties: dict[str, Any],
@@ -2199,26 +2199,26 @@ class DocxSurgeon:
         """
         Inyecta o modifica propiedades OOXML en un nodo específico (w:p o w:r).
         """
-        log.info("surgical_style_edit en %r con propiedades: %r", xpath_expr, properties)
-        nodes = self.find_by_xpath(xpath_expr)
+        registro.info("editar_estilo_quirurgico en %r con propiedades: %r", xpath_expr, properties)
+        nodes = self.buscar_por_xpath(xpath_expr)
         if not nodes:
             return {"success": False, "error": f"XPath no encontró ningún nodo: {xpath_expr}"}
 
         modified_count = 0
         for node in nodes:
             if node.tag == qn("w", "p"):
-                self._apply_pPr(node, properties)
+                self._aplicar_pPr(node, properties)
                 for run in node.findall(f".//{qn('w', 'r')}"):
-                    self._apply_rPr(run, properties)
+                    self._aplicar_rPr(run, properties)
                 modified_count += 1
             elif node.tag == qn("w", "r"):
-                self._apply_rPr(node, properties)
+                self._aplicar_rPr(node, properties)
                 modified_count += 1
             elif node.tag == qn("w", "tbl"):
-                self._apply_tblPr(node, properties)
+                self._aplicar_tblPr(node, properties)
                 modified_count += 1
             else:
-                log.warning("El nodo objetivo no es w:p, w:r ni w:tbl: %s", node.tag)
+                registro.warning("El nodo objetivo no es w:p, w:r ni w:tbl: %s", node.tag)
 
         self._dirty = modified_count > 0
         return {
@@ -2228,7 +2228,7 @@ class DocxSurgeon:
             "dirty": self._dirty
         }
 
-    def _apply_tblPr(self, tbl_node: etree._Element, props: dict[str, Any]) -> None:
+    def _aplicar_tblPr(self, tbl_node: etree._Element, props: dict[str, Any]) -> None:
         tblPr = tbl_node.find(qn("w", "tblPr"))
         if tblPr is None:
             tblPr = etree.Element(qn("w", "tblPr"))
@@ -2268,7 +2268,7 @@ class DocxSurgeon:
                 right.set(qn("w", "w"), str(props["margin_right"]))
                 right.set(qn("w", "type"), "dxa")
 
-    def _apply_pPr(self, p_node: etree._Element, props: dict[str, Any]) -> None:
+    def _aplicar_pPr(self, p_node: etree._Element, props: dict[str, Any]) -> None:
         pPr = p_node.find(qn("w", "pPr"))
         if pPr is None:
             pPr = etree.Element(qn("w", "pPr"))
@@ -2314,9 +2314,9 @@ class DocxSurgeon:
             if "space_before" in props:
                 espaciado.set(qn("w", "before"), str(props["space_before"]))
 
-        self._apply_rPr(pPr, props)
+        self._aplicar_rPr(pPr, props)
 
-    def _apply_rPr(self, parent_node: etree._Element, props: dict[str, Any]) -> None:
+    def _aplicar_rPr(self, parent_node: etree._Element, props: dict[str, Any]) -> None:
         rPr = parent_node.find(qn("w", "rPr"))
         if rPr is None:
             if any(k in props for k in ["size", "font", "bold", "italic"]):
@@ -2373,7 +2373,7 @@ class DocxSurgeon:
 
     def _asegurar_override_content_type(self, part_name: str, content_type: str) -> None:
         """Registra un Override en [Content_Types].xml si aun no existe."""
-        ct_tree = self.content_types_tree
+        ct_tree = self.arbol_tipos_contenido
         ns_ct = NS["ct"]
         part_norm = part_name if part_name.startswith("/") else f"/{part_name}"
         for elem in ct_tree.findall(f".//{{{ns_ct}}}Override"):
@@ -2387,7 +2387,7 @@ class DocxSurgeon:
     def _obtener_fuente_documento(self) -> str:
         """Detecta la fuente principal en word/styles.xml o devuelve Times New Roman."""
         try:
-            styles_tree = self._load_xml("word/styles.xml")
+            styles_tree = self._cargar_xml("word/styles.xml")
             rfonts = styles_tree.find(f".//{qn('w', 'docDefaults')}//{qn('w', 'rFonts')}")
             if rfonts is None:
                 rfonts = styles_tree.find(
@@ -2439,7 +2439,7 @@ class DocxSurgeon:
             hdr_tree = etree.fromstring(self.pending_writes[ruta_zip_header], parser)
         else:
             try:
-                hdr_tree = self._load_xml(ruta_zip_header)
+                hdr_tree = self._cargar_xml(ruta_zip_header)
             except KeyError:
                 hdr_tree = etree.Element(
                     qn("w", "hdr"),
@@ -2473,7 +2473,7 @@ class DocxSurgeon:
         )
         return True
 
-    def edit_section_layout(
+    def editar_diseno_seccion(
         self,
         margins_twips: dict[str, int] | None = None,
         page_size_twips: dict[str, int] | None = None,
@@ -2483,7 +2483,7 @@ class DocxSurgeon:
         Modifica margenes, tamano de hoja y numeracion APA en todas las secciones (//w:sectPr)
         y sus encabezados vinculados.
         """
-        secciones = self.find_by_xpath("//w:sectPr")
+        secciones = self.buscar_por_xpath("//w:sectPr")
         if not secciones:
             body = self.tree.find(qn("w", "body"))
             if body is None:
@@ -2572,7 +2572,7 @@ class DocxSurgeon:
 
     # ── Normalizacion Masiva de Estilos (styles.xml + XPath) ─────────────────
 
-    def batch_normalize_styles(
+    def normalizar_estilos_lote(
         self,
         target_xpath: str | None = None,
         update_doc_defaults: bool = False,
@@ -2607,7 +2607,7 @@ class DocxSurgeon:
         nodos_actualizados = 0
 
         if update_doc_defaults:
-            styles_tree = self._load_xml("word/styles.xml")
+            styles_tree = self._cargar_xml("word/styles.xml")
             doc_defaults = styles_tree.find(qn("w", "docDefaults"))
             if doc_defaults is None:
                 doc_defaults = etree.Element(qn("w", "docDefaults"))
@@ -2617,29 +2617,29 @@ class DocxSurgeon:
                 rpr_def = doc_defaults.find(qn("w", "rPrDefault"))
                 if rpr_def is None:
                     rpr_def = etree.SubElement(doc_defaults, qn("w", "rPrDefault"))
-                self._apply_rPr(rpr_def, props)
+                self._aplicar_rPr(rpr_def, props)
                 nodos_actualizados += 1
 
             if any(k in props for k in ("align", "line_spacing", "space_after")):
                 ppr_def = doc_defaults.find(qn("w", "pPrDefault"))
                 if ppr_def is None:
                     ppr_def = etree.SubElement(doc_defaults, qn("w", "pPrDefault"))
-                self._apply_pPr(ppr_def, props)
+                self._aplicar_pPr(ppr_def, props)
                 nodos_actualizados += 1
 
             estilo_normal = styles_tree.find(
                 f".//{qn('w', 'style')}[@{qn('w', 'styleId')}='Normal']"
             )
             if estilo_normal is not None:
-                self._apply_pPr(estilo_normal, props)
-                self._apply_rPr(estilo_normal, props)
+                self._aplicar_pPr(estilo_normal, props)
+                self._aplicar_rPr(estilo_normal, props)
                 nodos_actualizados += 1
 
             self.pending_writes["word/styles.xml"] = self._serialize_xml(styles_tree)
             self._dirty = True
 
         if target_xpath:
-            res_xpath = self.surgical_style_edit(target_xpath, props)
+            res_xpath = self.editar_estilo_quirurgico(target_xpath, props)
             nodos_actualizados += int(res_xpath.get("nodes_modified", 0))
 
         if nodos_actualizados > 0:
@@ -2660,11 +2660,11 @@ class DocxSurgeon:
         una copia de respaldo (.bak) y sobreescribe el original.
         """
         if not self._dirty:
-            log.warning("commit_changes llamado sin cambios pendientes. Abortando.")
+            registro.warning("commit_changes llamado sin cambios pendientes. Abortando.")
             return {"committed": False, "reason": "no hay cambios pendientes"}
 
         out = Path(output_path) if output_path else self.path
-        log.info("Committing cambios a: %s", out)
+        registro.info("Committing cambios a: %s", out)
 
         backup_path = None
         if out.resolve() == self.path.resolve() and self.path.exists():
@@ -2674,18 +2674,18 @@ class DocxSurgeon:
 
         # Serializar el árbol modificado
         new_doc_xml = self._serialize_xml(self.tree)
-        log.debug("document.xml serializado (%d bytes)", len(new_doc_xml))
+        registro.debug("document.xml serializado (%d bytes)", len(new_doc_xml))
 
         out_buffer = io.BytesIO()
-        self.pending_writes[WORD_DOCUMENT] = new_doc_xml
+        self.pending_writes[DOCUMENTO_WORD] = new_doc_xml
         if self._rels_tree is not None:
-            self.pending_writes[WORD_RELS] = self._serialize_xml(self.rels_tree)
+            self.pending_writes[RELACIONES_WORD] = self._serialize_xml(self.rels_tree)
         if self._content_types_tree is not None:
-            self.pending_writes[CONTENT_TYPES] = self._serialize_xml(self.content_types_tree)
+            self.pending_writes[TIPOS_CONTENIDO] = self._serialize_xml(self.arbol_tipos_contenido)
 
         with zipfile.ZipFile(io.BytesIO(self._zip_bytes)) as src_zip:
             names = set(src_zip.namelist())
-            missing = REQUIRED_PARTS - names
+            missing = PARTES_REQUERIDAS - names
             if missing:
                 raise RuntimeError(f"DOCX corrupto: faltan partes: {missing}")
 
@@ -2693,13 +2693,13 @@ class DocxSurgeon:
                 for item in src_zip.infolist():
                     if item.filename in self.pending_writes:
                         dst_zip.writestr(item, self.pending_writes.pop(item.filename))
-                        log.debug("  [REPLACED] %s", item.filename)
+                        registro.debug("  [REPLACED] %s", item.filename)
                     else:
                         dst_zip.writestr(item, src_zip.read(item.filename))
                         
                 for filename, data in self.pending_writes.items():
                     dst_zip.writestr(filename, data)
-                    log.debug("  [ADDED] %s", filename)
+                    registro.debug("  [ADDED] %s", filename)
 
         out.write_bytes(out_buffer.getvalue())
         size_kb = out.stat().st_size / 1024
@@ -2712,17 +2712,17 @@ class DocxSurgeon:
             "xml_size_bytes": len(new_doc_xml),
             "backup_path": backup_path,
         }
-        log.info("Commit exitoso: %s (%.1f KB)", out.name, size_kb)
+        registro.info("Commit exitoso: %s (%.1f KB)", out.name, size_kb)
         return result
 
     # ── Utilidades adicionales ────────────────────────────────────────────────
 
-    def find_by_xpath(self, xpath_expr: str) -> list[etree._Element]:
+    def buscar_por_xpath(self, xpath_expr: str) -> list[etree._Element]:
         """Ejecuta una expresión XPath arbitraria sobre el document.xml."""
-        log.debug("XPath: %s", xpath_expr)
+        registro.debug("XPath: %s", xpath_expr)
         return self.tree.xpath(xpath_expr, namespaces=NS)
 
-    def get_styles_list(self) -> list[str]:
+    def obtener_lista_estilos(self) -> list[str]:
         """Lista todos los estilos usados en el documento."""
         styles: list[str] = []
         for ps in self.tree.iter(qn("w", "pStyle")):
@@ -2733,7 +2733,7 @@ class DocxSurgeon:
             val = rs.get(qn("w", "val"))
             if val and val not in styles:
                 styles.append(val)
-        log.debug("Estilos encontrados: %s", styles)
+        registro.debug("Estilos encontrados: %s", styles)
         return sorted(styles)
 
     def discard_changes(self) -> None:
@@ -2741,9 +2741,9 @@ class DocxSurgeon:
         self._tree = None
         self._rels_tree = None
         self._dirty = False
-        log.info("Cambios descartados. Árbol recargado.")
+        registro.info("Cambios descartados. Árbol recargado.")
 
-    def replace_section_content(self, anchor_heading_text: str, new_xml_elements: list[etree._Element]) -> dict[str, Any]:
+    def reemplazar_contenido_seccion(self, anchor_heading_text: str, new_xml_elements: list[etree._Element]) -> dict[str, Any]:
         """
         Encuentra el encabezado indicado y reemplaza todo su contenido (hasta el siguiente 
         encabezado del mismo nivel o superior) con los nuevos elementos XML.
@@ -2811,5 +2811,3 @@ class DocxSurgeon:
         return {"success": True, "removed": removed, "injected": len(new_xml_elements)}
 
 
-# Alias soberano en espanol
-MotorDocx = DocxSurgeon

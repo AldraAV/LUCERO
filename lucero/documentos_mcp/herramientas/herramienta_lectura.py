@@ -1,3 +1,5 @@
+"""Herramienta interna de lectura de documentos DOCX, PDF, PPTX, MD y TXT."""
+
 from pathlib import Path
 from typing import Any
 
@@ -6,153 +8,167 @@ import structlog
 from docx import Document
 from pypdf import PdfReader
 
-from ..nucleo.registro_herramientas import Tool
+from ..nucleo.registro_herramientas import HerramientaBase
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class ReadTool(Tool):
-    def __init__(self):
+
+class HerramientaLectura(HerramientaBase):
+    def __init__(self) -> None:
         super().__init__(
-            name="read_document",
-            description="Read any document (DOCX, PDF, MD, TXT) and extract content"
+            nombre="lectura",
+            descripcion="Lee documentos (DOCX, PDF, PPTX, MD, TXT) y extrae su contenido",
         )
-    
-    async def execute(self, params: dict[str, Any]) -> dict[str, Any]:
-        file_path_raw = params.get("file_path")
-        if not isinstance(file_path_raw, str) or not file_path_raw.strip():
-            return {"success": False, "error": "Parametro requerido faltante: file_path"}
-        file_path: str = file_path_raw
-        extract_type = params.get("extract_type", "full_text")
-        start_line = params.get("start_line")
-        end_line = params.get("end_line")
-        search_query = params.get("search_query")
-        outline_only = bool(params.get("outline_only", False))
-        offset = int(params.get("offset", 0) or 0)
-        limit = int(params.get("limit", 8000) or 8000)
+
+    async def ejecutar(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        ruta_cruda = parametros.get("ruta_archivo") or parametros.get("file_path")
+        if not isinstance(ruta_cruda, str) or not ruta_cruda.strip():
+            return {"success": False, "error": "Parametro requerido faltante: ruta_archivo"}
+        ruta_archivo: str = ruta_cruda
+        tipo_extraccion = parametros.get(
+            "tipo_extraccion", parametros.get("extract_type", "full_text")
+        )
+        linea_inicio = parametros.get("linea_inicio", parametros.get("start_line"))
+        linea_fin = parametros.get("linea_fin", parametros.get("end_line"))
+        consulta_busqueda = parametros.get(
+            "consulta_busqueda", parametros.get("search_query")
+        )
+        solo_esquema = bool(
+            parametros.get("solo_esquema", parametros.get("outline_only", False))
+        )
+        desplazamiento = int(
+            parametros.get("desplazamiento", parametros.get("offset", 0)) or 0
+        )
+        limite = int(
+            parametros.get("limite", parametros.get("limit", 8000)) or 8000
+        )
 
         try:
-            path = Path(file_path)
-            suffix = path.suffix.lower()
+            ruta = Path(ruta_archivo)
+            extension = ruta.suffix.lower()
 
-            if outline_only:
+            if solo_esquema:
                 from ...navegador_documentos import obtener_esquema_documento
 
-                esquema = obtener_esquema_documento(file_path)
+                esquema = obtener_esquema_documento(ruta_archivo)
                 return {"success": True, "data": esquema}
 
-            if search_query:
+            if consulta_busqueda:
                 from ...navegador_documentos import buscar_en_documento
 
-                busqueda = buscar_en_documento(file_path, consulta=search_query)
+                busqueda = buscar_en_documento(ruta_archivo, consulta=consulta_busqueda)
                 return {"success": True, "data": busqueda}
 
-            if start_line is not None or end_line is not None:
+            if linea_inicio is not None or linea_fin is not None:
                 from ...navegador_documentos import leer_rango_documento
 
                 rango = leer_rango_documento(
-                    file_path,
-                    linea_inicio=int(start_line) if start_line is not None else None,
-                    linea_fin=int(end_line) if end_line is not None else None,
+                    ruta_archivo,
+                    linea_inicio=int(linea_inicio) if linea_inicio is not None else None,
+                    linea_fin=int(linea_fin) if linea_fin is not None else None,
                 )
                 return {"success": True, "data": rango}
 
-            if suffix == ".docx":
-                content = await self._read_docx(file_path, extract_type)
-            elif suffix == ".pdf":
-                content = await self._read_pdf(file_path, extract_type)
-            elif suffix == ".pptx":
-                content = await self._read_pptx(file_path, extract_type)
-            elif suffix in [".md", ".txt"]:
-                async with aiofiles.open(file_path, 'r', encoding='utf-8') as f:
-                    content = await f.read()
+            if extension == ".docx":
+                contenido = await self._leer_docx(ruta_archivo, tipo_extraccion)
+            elif extension == ".pdf":
+                contenido = await self._leer_pdf(ruta_archivo, tipo_extraccion)
+            elif extension == ".pptx":
+                contenido = await self._leer_pptx(ruta_archivo, tipo_extraccion)
+            elif extension in [".md", ".txt"]:
+                async with aiofiles.open(ruta_archivo, "r", encoding="utf-8") as archivo:
+                    contenido = await archivo.read()
             else:
                 return {
                     "success": False,
-                    "error": f"Unsupported format: {suffix}"
+                    "error": f"Formato no soportado: {extension}",
                 }
 
-            total_chars = len(content)
-            if offset > 0 or total_chars > limit:
-                content_slice = content[offset : offset + limit]
-                hay_mas = (offset + limit) < total_chars
+            total_caracteres = len(contenido)
+            if desplazamiento > 0 or total_caracteres > limite:
+                fragmento = contenido[desplazamiento : desplazamiento + limite]
+                hay_mas = (desplazamiento + limite) < total_caracteres
                 return {
                     "success": True,
                     "data": {
-                        "format": suffix,
-                        "path": str(path),
-                        "content": content_slice,
-                        "offset": offset,
-                        "limit": limit,
-                        "total_chars": total_chars,
+                        "format": extension,
+                        "path": str(ruta),
+                        "content": fragmento,
+                        "offset": desplazamiento,
+                        "limit": limite,
+                        "total_chars": total_caracteres,
                         "has_more": hay_mas,
-                        "next_offset": (offset + limit) if hay_mas else None,
-                    }
+                        "next_offset": (desplazamiento + limite) if hay_mas else None,
+                    },
                 }
 
             return {
                 "success": True,
                 "data": {
-                    "format": suffix,
-                    "path": str(path),
-                    "content": content,
-                    "size_bytes": path.stat().st_size,
-                    "encoding": "utf-8"
-                }
+                    "format": extension,
+                    "path": str(ruta),
+                    "content": contenido,
+                    "size_bytes": ruta.stat().st_size,
+                    "encoding": "utf-8",
+                },
             }
-        
-        except Exception as e:
-            log.error("read_error", error=str(e), file_path=file_path)
-            return {"success": False, "error": str(e)}
-    
-    async def _read_docx(self, file_path: str, extract_type: str) -> str:
-        """Extract DOCX content with python-docx."""
-        doc = Document(file_path)
-        
-        if extract_type == "full_text":
-            return "\n".join([p.text for p in doc.paragraphs])
-        
-        elif extract_type == "tables":
-            tables_text = []
-            for table in doc.tables:
-                for row in table.rows:
-                    row_text = " | ".join([cell.text for cell in row.cells])
-                    tables_text.append(row_text)
-            return "\n".join(tables_text)
-        
-        elif extract_type == "metadata":
-            core_props = doc.core_properties
-            return f"Title: {core_props.title}\nAuthor: {core_props.author}\nCreated: {core_props.created}"
-        
-        else:
-            full = "\n".join([p.text for p in doc.paragraphs])
-            return full
-    
-    async def _read_pdf(self, file_path: str, extract_type: str) -> str:
-        """Extract PDF content with pypdf."""
-        reader = PdfReader(file_path)
-        
-        if extract_type == "full_text":
-            text = []
-            for page in reader.pages:
-                text.append(page.extract_text())
-            return "\n".join(text)
-        elif extract_type == "metadata":
-            meta: Any = reader.metadata or {}
-            return f"Title: {meta.get('/Title', 'N/A')}\nAuthor: {meta.get('/Author', 'N/A')}"
-        else:
-            return await self._read_pdf(file_path, "full_text")
 
-    async def _read_pptx(self, file_path: str, extract_type: str) -> str:
-        """Extrae el contenido de un archivo PPTX utilizando PptxSurgeon y python-pptx."""
+        except Exception as error:
+            registro.error("error_lectura", error=str(error), ruta_archivo=ruta_archivo)
+            return {"success": False, "error": str(error)}
+
+    async def _leer_docx(self, ruta_archivo: str, tipo_extraccion: str) -> str:
+        """Extrae contenido DOCX mediante python-docx."""
+        documento = Document(ruta_archivo)
+
+        if tipo_extraccion == "full_text":
+            return "\n".join([p.text for p in documento.paragraphs])
+
+        if tipo_extraccion == "tables":
+            texto_tablas = []
+            for tabla in documento.tables:
+                for fila in tabla.rows:
+                    texto_fila = " | ".join([celda.text for celda in fila.cells])
+                    texto_tablas.append(texto_fila)
+            return "\n".join(texto_tablas)
+
+        if tipo_extraccion == "metadata":
+            propiedades = documento.core_properties
+            return (
+                f"Title: {propiedades.title}\n"
+                f"Author: {propiedades.author}\n"
+                f"Created: {propiedades.created}"
+            )
+
+        return "\n".join([p.text for p in documento.paragraphs])
+
+    async def _leer_pdf(self, ruta_archivo: str, tipo_extraccion: str) -> str:
+        """Extrae contenido PDF mediante pypdf."""
+        lector = PdfReader(ruta_archivo)
+
+        if tipo_extraccion == "full_text":
+            paginas = [pagina.extract_text() for pagina in lector.pages]
+            return "\n".join(paginas)
+        if tipo_extraccion == "metadata":
+            metadatos: Any = lector.metadata or {}
+            return (
+                f"Title: {metadatos.get('/Title', 'N/A')}\n"
+                f"Author: {metadatos.get('/Author', 'N/A')}"
+            )
+        return await self._leer_pdf(ruta_archivo, "full_text")
+
+    async def _leer_pptx(self, ruta_archivo: str, tipo_extraccion: str) -> str:
+        """Extrae el contenido de un archivo PPTX utilizando MotorPptx y python-pptx."""
         import json as _json
 
-        from ...motor_pptx import PptxSurgeon
-        cirujano = PptxSurgeon(file_path)
-        if extract_type == "metadata" or extract_type == "all":
+        from ...motor_pptx import MotorPptx
+
+        cirujano = MotorPptx(ruta_archivo)
+        if tipo_extraccion in ("metadata", "all"):
             diapositivas = cirujano.inspeccionar_diapositivas()
             return _json.dumps(diapositivas, ensure_ascii=False, indent=2)
         try:
-            texto_md = PptxSurgeon.extraer_a_markdown(file_path)
+            texto_md = MotorPptx.extraer_a_markdown(ruta_archivo)
             if texto_md:
                 return texto_md
         except Exception:
@@ -163,7 +179,11 @@ class ReadTool(Tool):
             lineas = [f"=== Diapositiva {diap['indice']} ==="]
             for forma in diap.get("formas", []):
                 if "texto_completo" in forma and forma["texto_completo"].strip():
-                    lineas.append(f"[{forma['nombre']}] ({forma['posicion']['izquierda_cm']}cm, {forma['posicion']['arriba_cm']}cm): {forma['texto_completo']}")
+                    lineas.append(
+                        f"[{forma['nombre']}] "
+                        f"({forma['posicion']['izquierda_cm']}cm, {forma['posicion']['arriba_cm']}cm): "
+                        f"{forma['texto_completo']}"
+                    )
                 if "tabla" in forma:
                     for fila in forma["tabla"]:
                         lineas.append(" | ".join(fila))
@@ -172,20 +192,20 @@ class ReadTool(Tool):
             bloques.append("\n".join(lineas))
         return "\n\n".join(bloques)
 
-    def _mcp_schema(self):
+    def _esquema_mcp(self) -> dict[str, Any]:
         return {
-            "name": "read_document",
-            "description": "Read and extract content from documents",
+            "name": "lectura",
+            "description": "Lee y extrae contenido de documentos",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "file_path": {"type": "string", "description": "Path to file"},
-                    "extract_type": {
+                    "ruta_archivo": {"type": "string", "description": "Ruta del archivo"},
+                    "tipo_extraccion": {
                         "type": "string",
                         "enum": ["full_text", "metadata", "tables", "images", "all"],
-                        "default": "full_text"
-                    }
+                        "default": "full_text",
+                    },
                 },
-                "required": ["file_path"]
-            }
+                "required": ["ruta_archivo"],
+            },
         }

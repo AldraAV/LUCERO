@@ -20,10 +20,10 @@ structlog.configure(
     logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
 
-from .documentos_mcp.nucleo.ejecutor import ToolExecutor  # noqa: E402
-from .motor_docx import DocxSurgeon  # noqa: E402
-from .motor_pptx import PptxSurgeon  # noqa: E402
-from .motor_xlsx import ExcelSurgeon  # noqa: E402
+from .documentos_mcp.nucleo.ejecutor import EjecutorHerramientas  # noqa: E402
+from .motor_docx import MotorDocx  # noqa: E402
+from .motor_pptx import MotorPptx  # noqa: E402
+from .motor_xlsx import MotorXlsx  # noqa: E402
 from .navegador_documentos import (  # noqa: E402
     buscar_en_documento as _navegar_buscar_en_documento,
 )
@@ -37,18 +37,18 @@ from .optimizador_tokens import (  # noqa: E402
     serializar_toon,
 )
 from .plantillas_apa import (  # noqa: E402
-    TEMPLATE_CATALOG,
-    apa_body_paragraph,
-    apa_figure_label,
-    apa_figure_note,
-    apa_heading1,
-    apa_heading2,
-    apa_heading3,
-    apa_reference_entry,
+    CATALOGO_PLANTILLAS,
+    apa_encabezado1,
+    apa_encabezado2,
+    apa_encabezado3,
+    apa_entrada_referencia,
+    apa_etiqueta_figura,
+    apa_nota_figura,
+    apa_parrafo_cuerpo,
 )
-from .utilidades import get_logger, qn  # noqa: E402
+from .utilidades import obtener_registro, qn  # noqa: E402
 
-log = get_logger("lucero.server")
+registro = obtener_registro("lucero.servidor")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # INSTANCIA MCP
@@ -78,11 +78,11 @@ def inspeccionar_arbol_xml(
     es_ligero: Annotated[bool, "Si es True, omite runs y XPath para ahorrar tokens"] = False,
 ) -> str:
     """Devuelve mapa estructural del .docx (paraId, estilo, texto y opcionalmente runs/XPath)."""
-    log.info("[TOOL] inspect_xml_tree: %s (max=%d, offset=%d, filter=%s, light=%s)",
+    registro.info("[HERRAMIENTA] inspect_xml_tree: %s (max=%d, offset=%d, filter=%s, light=%s)",
              ruta_docx, max_parrafos, desplazamiento, filtro_estilo, es_ligero)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        data = surgeon.inspect_tree(max_paragraphs=desplazamiento + max_parrafos)
+        surgeon = MotorDocx(ruta_docx)
+        data = surgeon.inspeccionar_arbol(max_paragraphs=desplazamiento + max_parrafos)
 
         if filtro_estilo:
             data = [p for p in data if p.get("style") == filtro_estilo]
@@ -100,7 +100,7 @@ def inspeccionar_arbol_xml(
                 for p in parrafos_salida
             ]
 
-        styles = surgeon.get_styles_list()
+        styles = surgeon.obtener_lista_estilos()
         result = {
             "file": Path(ruta_docx).name,
             "total_paragraphs_scanned": paginado["mostrados"],
@@ -116,7 +116,7 @@ def inspeccionar_arbol_xml(
         )
 
     except Exception as exc:
-        log.error("[TOOL ERROR] inspect_xml_tree: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inspect_xml_tree: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -133,11 +133,11 @@ def reemplazar_texto(
     ocurrencia: Annotated[int, "Aparicion a reemplazar: 1=primera, -1=todas"] = 1,
 ) -> str:
     """Reemplaza texto en nodos <w:t> preservando el formato <w:rPr> y hace commit automatico."""
-    log.info("[TOOL] surgical_replace: %r -> %r en %s",
+    registro.info("[HERRAMIENTA] surgical_replace: %r -> %r en %s",
              texto_objetivo, texto_reemplazo, ruta_docx)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        replace_result = surgeon.surgical_replace(
+        surgeon = MotorDocx(ruta_docx)
+        replace_result = surgeon.reemplazar_quirurgico(
             target_text=texto_objetivo,
             replacement_text=texto_reemplazo,
             occurrence=ocurrencia,
@@ -165,7 +165,7 @@ def reemplazar_texto(
         })
 
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_replace: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_replace: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -199,7 +199,7 @@ def inyectar_estructura_apa(
     Catálogo de templates disponibles (llama a list_apa_templates para ver descripciones):
     heading1, heading2, heading3, body_paragraph, figure_label, figure_note, reference
     """
-    log.info("[TOOL] inject_apa_structure: template=%s, anchor=%r, position=%s",
+    registro.info("[HERRAMIENTA] inject_apa_structure: template=%s, anchor=%r, position=%s",
              tipo_plantilla, texto_ancla, posicion)
     try:
         from lxml import etree as _etree
@@ -209,29 +209,29 @@ def inyectar_estructura_apa(
 
         match tipo_plantilla:
             case "heading1":
-                nodes = [apa_heading1(contenido)]
+                nodes = [apa_encabezado1(contenido)]
             case "heading2":
-                nodes = [apa_heading2(contenido)]
+                nodes = [apa_encabezado2(contenido)]
             case "heading3":
-                nodes = [apa_heading3(contenido)]
+                nodes = [apa_encabezado3(contenido)]
             case "body_paragraph":
-                nodes = [apa_body_paragraph(contenido)]
+                nodes = [apa_parrafo_cuerpo(contenido)]
             case "figure_label":
                 num = numero_figura or 1
-                nodes = apa_figure_label(num, contenido)
+                nodes = apa_etiqueta_figura(num, contenido)
             case "figure_note":
                 note = texto_nota or contenido
-                nodes = [apa_figure_note(note)]
+                nodes = [apa_nota_figura(note)]
             case "reference":
-                nodes = [apa_reference_entry(contenido)]
+                nodes = [apa_entrada_referencia(contenido)]
             case _:
-                available = list(TEMPLATE_CATALOG.keys())
+                available = list(CATALOGO_PLANTILLAS.keys())
                 return json.dumps({
                     "error": f"Template '{tipo_plantilla}' no existe.",
                     "available": available,
                 }, ensure_ascii=False)
 
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         inject_result = surgeon.inject_apa_structure(
             anchor_text=texto_ancla,
             nodes=nodes,
@@ -251,7 +251,7 @@ def inyectar_estructura_apa(
         }, ensure_ascii=False, indent=2)
 
     except Exception as exc:
-        log.error("[TOOL ERROR] inject_apa_structure: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inject_apa_structure: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -274,16 +274,16 @@ def confirmar_cambios(
     Úsalo cuando hayas realizado múltiples operaciones quirúrgicas y quieras
     consolidar todo en un único commit al final (flujo batch).
     """
-    log.info("[TOOL] commit_changes: %s → %s", ruta_docx, ruta_salida or "(in-place)")
+    registro.info("[HERRAMIENTA] commit_changes: %s → %s", ruta_docx, ruta_salida or "(in-place)")
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         # Marcar dirty para forzar el commit aunque no haya cambios en memoria
         # (útil cuando el XML fue modificado externamente)
         surgeon._dirty = True
         result = surgeon.commit_changes(ruta_salida)
         return serializar_respuesta_compacta(result)
     except Exception as exc:
-        log.error("[TOOL ERROR] commit_changes: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] commit_changes: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -305,9 +305,9 @@ def insertar_parrafo_clonado(
     estilo) del párrafo ancla, asignando a cada segmento el formato (rPr) de los runs
     del ancla. Garantiza que párrafos insertados tengan exactamente la misma estética.
     """
-    log.info("[TOOL] insertar_parrafo_clonado en %s (ancla=%r, pos=%s)", ruta_docx, texto_ancla, posicion)
+    registro.info("[HERRAMIENTA] insertar_parrafo_clonado en %s (ancla=%r, pos=%s)", ruta_docx, texto_ancla, posicion)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         inject_res = surgeon.insertar_parrafo_clonado(
             texto_ancla=texto_ancla,
             segmentos=segmentos,
@@ -324,7 +324,7 @@ def insertar_parrafo_clonado(
             "commit": commit_res,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] insertar_parrafo_clonado: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] insertar_parrafo_clonado: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -349,10 +349,10 @@ def reemplazar_texto_lote(
     se cancela todo y NO se toca el archivo.
     Si todas triunfan y simulacion=False, realiza un único commit con respaldo automático.
     """
-    log.info("[TOOL] lote_quirurgico en %s (%d operaciones, simulacion=%s)",
+    registro.info("[HERRAMIENTA] lote_quirurgico en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado_lote = surgeon.aplicar_lote(operaciones)
         if not resultado_lote.get("exito"):
             return json.dumps({
@@ -378,7 +378,7 @@ def reemplazar_texto_lote(
             "commit": commit_res,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] lote_quirurgico: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] lote_quirurgico: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -403,10 +403,10 @@ def gestionar_bloques(
     El rango es inclusivo: desde el párrafo que contiene 'desde' hasta el que contiene 'hasta'.
     Si cualquier operación falla, se cancela todo y NO se toca el archivo.
     """
-    log.info("[TOOL] gestionar_bloques en %s (%d operaciones, simulacion=%s)",
+    registro.info("[HERRAMIENTA] gestionar_bloques en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.gestionar_bloques(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -424,7 +424,7 @@ def gestionar_bloques(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] gestionar_bloques: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] gestionar_bloques: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -449,9 +449,9 @@ def insertar_tabla_apa(
     Inserta una tabla con formato APA 7 (tres líneas horizontales, sin mallas verticales),
     encabezado en negrita y repetible entre páginas.
     """
-    log.info("[TOOL] insertar_tabla_apa en %s (%dx%d)", ruta_docx, len(filas) + 1, len(encabezados))
+    registro.info("[HERRAMIENTA] insertar_tabla_apa en %s (%dx%d)", ruta_docx, len(filas) + 1, len(encabezados))
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.insertar_tabla_apa(
             anchor_text=texto_ancla,
             headers=encabezados,
@@ -474,7 +474,7 @@ def insertar_tabla_apa(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] insertar_tabla_apa: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] insertar_tabla_apa: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -514,10 +514,10 @@ def gestionar_tablas(
     edita celdas, agrega o elimina filas/columnas y actualiza encabezados. Las operaciones
     son atómicas: si una falla, se revierte todo el lote y no se toca el archivo.
     """
-    log.info("[TOOL] gestionar_tablas en %s (%d operaciones, simulacion=%s)",
+    registro.info("[HERRAMIENTA] gestionar_tablas en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.gestionar_tablas(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -535,7 +535,7 @@ def gestionar_tablas(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] gestionar_tablas: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] gestionar_tablas: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -557,9 +557,9 @@ def insertar_bloques(
     Los títulos usan Heading1/Heading2/Heading3 y el cuerpo Times New Roman 12.
     Soporta **negrita** y *cursiva* dentro del texto.
     """
-    log.info("[TOOL] insertar_bloques en %s (%d bloques)", ruta_docx, len(bloques))
+    registro.info("[HERRAMIENTA] insertar_bloques en %s (%d bloques)", ruta_docx, len(bloques))
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.insertar_bloques(texto_ancla, bloques, posicion)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -577,7 +577,7 @@ def insertar_bloques(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] insertar_bloques: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] insertar_bloques: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -600,9 +600,9 @@ def editar_titulos(
     Solo opera sobre párrafos hijos directos de <w:body>: nunca toca el índice.
     Si un cambio falla, se revierte todo el lote.
     """
-    log.info("[TOOL] editar_titulos en %s (%d cambios)", ruta_docx, len(cambios))
+    registro.info("[HERRAMIENTA] editar_titulos en %s (%d cambios)", ruta_docx, len(cambios))
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.editar_titulos(cambios)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -620,7 +620,7 @@ def editar_titulos(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] editar_titulos: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] editar_titulos: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -642,9 +642,9 @@ def reconstruir_indice(
     marcadores internos para los PAGEREF y marca settings.xml para que Word
     actualice los números de página al abrir el documento.
     """
-    log.info("[TOOL] reconstruir_indice en %s (niveles=%d)", ruta_docx, nivel_maximo)
+    registro.info("[HERRAMIENTA] reconstruir_indice en %s (niveles=%d)", ruta_docx, nivel_maximo)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         resultado = surgeon.reconstruir_indice(max_level=nivel_maximo, title=titulo)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -662,7 +662,7 @@ def reconstruir_indice(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] reconstruir_indice: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] reconstruir_indice: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -689,9 +689,9 @@ def ensamblar_documento_maestro(
       (Times New Roman 12, justificado, 1.5 interlineado y sangría francesa en bibliografía).
     - Ejecuta un commit seguro con respaldo automático timestamped.
     """
-    log.info("[TOOL] ensamblar_documento_maestro en %s", docx_plantilla)
+    registro.info("[HERRAMIENTA] ensamblar_documento_maestro en %s", docx_plantilla)
     try:
-        surgeon = DocxSurgeon(docx_plantilla)
+        surgeon = MotorDocx(docx_plantilla)
         res_ensamblado = surgeon.ensamblar_plantilla_maestra(
             ruta_hoja_presentacion=docx_hoja_presentacion,
             ruta_contenido_cuerpo=docx_contenido_cuerpo,
@@ -711,7 +711,7 @@ def ensamblar_documento_maestro(
             "commit": commit_res,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] ensamblar_documento_maestro: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] ensamblar_documento_maestro: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -728,13 +728,13 @@ def exportar_a_markdown(
     Convierte un documento .docx a formato Markdown usando el motor MarkItDown,
     preservando encabezados, tablas, listas y enlaces sin modificar ni borrar el DOCX original.
     """
-    log.info("[TOOL] exportar_a_markdown en %s -> %s", ruta_docx, ruta_salida)
+    registro.info("[HERRAMIENTA] exportar_a_markdown en %s -> %s", ruta_docx, ruta_salida)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         res = surgeon.exportar_a_markdown(ruta_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] exportar_a_markdown: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] exportar_a_markdown: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -751,14 +751,14 @@ def listar_plantillas_apa() -> str:
     catalog_out = {
         k: {
             "description": v,
-            "extra_params": _EXTRA_PARAMS.get(k, {}),
+            "extra_params": _PARAMETROS_EXTRA.get(k, {}),
         }
-        for k, v in TEMPLATE_CATALOG.items()
+        for k, v in CATALOGO_PLANTILLAS.items()
     }
     return serializar_respuesta_compacta(catalog_out)
 
 
-_EXTRA_PARAMS: dict[str, dict] = {
+_PARAMETROS_EXTRA: dict[str, dict] = {
     "figure_label": {"figure_number": "int — número de figura (ej. 3)"},
     "figure_note":  {"note_text": "str — puede diferir de 'content'"},
 }
@@ -785,10 +785,10 @@ def ejecutar_xpath(
     - '//w:pStyle[@w:val="Heading1"]/..'     → párrafos con Heading1
     - '//w:t[contains(text(), "Conclusión")]' → texto que contiene "Conclusión"
     """
-    log.info("[TOOL] run_xpath: %s", expresion_xpath)
+    registro.info("[HERRAMIENTA] run_xpath: %s", expresion_xpath)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        nodes = surgeon.find_by_xpath(expresion_xpath)
+        surgeon = MotorDocx(ruta_docx)
+        nodes = surgeon.buscar_por_xpath(expresion_xpath)
 
         results = []
         for node in nodes[:50]:   # limitar salida a 50 nodos
@@ -809,7 +809,7 @@ def ejecutar_xpath(
         })
 
     except Exception as exc:
-        log.error("[TOOL ERROR] run_xpath: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] run_xpath: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -838,10 +838,10 @@ def editar_estilo(
     - indent_left (int): sangría izquierda en twips (1 cm = ~567 twips)
     - indent_hanging (int): sangría francesa en twips
     """
-    log.info("[TOOL] surgical_style_edit: %s", expresion_xpath)
+    registro.info("[HERRAMIENTA] surgical_style_edit: %s", expresion_xpath)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        style_result = surgeon.surgical_style_edit(expresion_xpath, propiedades)
+        surgeon = MotorDocx(ruta_docx)
+        style_result = surgeon.editar_estilo_quirurgico(expresion_xpath, propiedades)
 
         if not style_result.get("success", False) or style_result.get("nodes_modified", 0) == 0:
             return json.dumps({
@@ -859,7 +859,7 @@ def editar_estilo(
         }, ensure_ascii=False, indent=2)
 
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_style_edit: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_style_edit: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -871,10 +871,10 @@ def editar_diseno_seccion(
     es_numeracion_apa: Annotated[bool, "Inyecta numeracion APA en esquina superior derecha"] = False,
 ) -> str:
     """Ajusta margenes, tamano de hoja y numeracion APA en secciones (//w:sectPr) y encabezados."""
-    log.info("[TOOL] edit_section_layout: %s", ruta_archivo)
+    registro.info("[HERRAMIENTA] edit_section_layout: %s", ruta_archivo)
     try:
-        surgeon = DocxSurgeon(ruta_archivo)
-        res = surgeon.edit_section_layout(
+        surgeon = MotorDocx(ruta_archivo)
+        res = surgeon.editar_diseno_seccion(
             margins_twips=margenes_twips,
             page_size_twips=tamano_pagina_twips,
             enforce_apa_page_number=es_numeracion_apa,
@@ -886,7 +886,7 @@ def editar_diseno_seccion(
             f"{res['encabezados_modificados']} encabezados actualizados"
         )
     except Exception as exc:
-        log.error("[TOOL ERROR] edit_section_layout: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] edit_section_layout: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -902,10 +902,10 @@ def normalizar_estilos_lote(
     espacio_posterior: Annotated[int | None, "Espacio posterior en twips (ej. 0)"] = None,
 ) -> str:
     """Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada."""
-    log.info("[TOOL] batch_normalize_styles: %s", ruta_archivo)
+    registro.info("[HERRAMIENTA] batch_normalize_styles: %s", ruta_archivo)
     try:
-        surgeon = DocxSurgeon(ruta_archivo)
-        res = surgeon.batch_normalize_styles(
+        surgeon = MotorDocx(ruta_archivo)
+        res = surgeon.normalizar_estilos_lote(
             target_xpath=xpath_objetivo,
             update_doc_defaults=es_actualizar_predeterminados,
             set_font=nombre_fuente,
@@ -918,7 +918,7 @@ def normalizar_estilos_lote(
             surgeon.commit_changes()
         return f"OK: {res['nodos_actualizados']} nodos actualizados"
     except Exception as exc:
-        log.error("[TOOL ERROR] batch_normalize_styles: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] batch_normalize_styles: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -934,17 +934,17 @@ def inspeccionar_imagenes(
     Escanea el documento y extrae todas las imágenes referenciadas en el XML.
     Útil para encontrar el rId y el nombre físico de una imagen antes de reemplazarla.
     """
-    log.info("[TOOL] inspect_images")
+    registro.info("[HERRAMIENTA] inspect_images")
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        images = surgeon.inspect_images()
+        surgeon = MotorDocx(ruta_docx)
+        images = surgeon.inspeccionar_imagenes()
         return json.dumps({
             "success": True,
             "total_images": len(images),
             "images": images
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] inspect_images: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inspect_images: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -960,10 +960,10 @@ def reemplazar_imagen(
     ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """Reemplaza físicamente una imagen dentro del paquete DOCX."""
-    log.info("[TOOL] surgical_replace_image: %s / %s con %s", id_relacion, destino_zip, ruta_imagen_nueva)
+    registro.info("[HERRAMIENTA] surgical_replace_image: %s / %s con %s", id_relacion, destino_zip, ruta_imagen_nueva)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        replace_result = surgeon.surgical_replace_image(id_relacion, ruta_imagen_nueva, zip_target=destino_zip)
+        surgeon = MotorDocx(ruta_docx)
+        replace_result = surgeon.reemplazar_imagen_quirurgica(id_relacion, ruta_imagen_nueva, zip_target=destino_zip)
         
         if not replace_result.get("success", False):
             return serializar_respuesta_compacta(replace_result)
@@ -975,7 +975,7 @@ def reemplazar_imagen(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_replace_image: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_replace_image: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -990,10 +990,10 @@ def inyectar_imagen(
     ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """Inyecta una imagen completamente nueva en el párrafo especificado."""
-    log.info("[TOOL] surgical_inject_image: %s en %s", ruta_imagen_nueva, expresion_xpath)
+    registro.info("[HERRAMIENTA] surgical_inject_image: %s en %s", ruta_imagen_nueva, expresion_xpath)
     try:
-        surgeon = DocxSurgeon(ruta_docx)
-        inject_result = surgeon.surgical_inject_image(expresion_xpath, ruta_imagen_nueva)
+        surgeon = MotorDocx(ruta_docx)
+        inject_result = surgeon.inyectar_imagen_quirurgica(expresion_xpath, ruta_imagen_nueva)
         
         if not inject_result.get("success", False):
             return serializar_respuesta_compacta(inject_result)
@@ -1005,7 +1005,7 @@ def inyectar_imagen(
             "commit": commit_result,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_inject_image: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_inject_image: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1039,14 +1039,14 @@ def inyectar_tabla_contenido(
     - heading_range: '1-3' incluye Heading 1, 2 y 3
     - position: 'replace' sustituye el párrafo ancla por la TOC
     """
-    log.info("[TOOL] inject_toc: anchor=%r, range=%s, position=%s",
+    registro.info("[HERRAMIENTA] inject_toc: anchor=%r, range=%s, position=%s",
              texto_ancla, rango_encabezados, posicion)
     try:
         from copy import deepcopy
 
         from lxml import etree as _etree
 
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         body = surgeon.tree.find(qn("w", "body"))
         if body is None:
             return json.dumps({"error": "No se encontró <w:body>"}, ensure_ascii=False)
@@ -1158,11 +1158,11 @@ def inyectar_tabla_contenido(
         }, ensure_ascii=False, indent=2)
 
     except Exception as exc:
-        log.error("[TOOL ERROR] inject_toc: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inject_toc: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
-lucero_executor = ToolExecutor()
+ejecutor_lucero = EjecutorHerramientas()
 
 # ─────────────────────────────────────────────────────────────────────────────
 # LUCERO PRO STACK TOOLS (Universal Bridge)
@@ -1180,24 +1180,24 @@ async def leer_documento(
     limite: Annotated[int, "Maximo de caracteres por pagina (default 8000)"] = 8000,
 ) -> str:
     """Lee un documento completo, por rango de lineas numeradas, por busqueda acotada o solo su indice."""
-    res = await lucero_executor.execute(
+    res = await ejecutor_lucero.ejecutar(
         "mcp",
-        "read_document",
+        "lectura",
         {
-            "file_path": ruta_archivo,
-            "extract_type": tipo_extraccion,
-            "start_line": linea_inicio,
-            "end_line": linea_fin,
-            "search_query": consulta_busqueda,
-            "outline_only": solo_esquema,
-            "offset": desplazamiento,
-            "limit": limite,
+            "ruta_archivo": ruta_archivo,
+            "tipo_extraccion": tipo_extraccion,
+            "linea_inicio": linea_inicio,
+            "linea_fin": linea_fin,
+            "consulta_busqueda": consulta_busqueda,
+            "solo_esquema": solo_esquema,
+            "desplazamiento": desplazamiento,
+            "limite": limite,
         },
     )
     return serializar_respuesta_compacta(
         res,
         limite=max(500, limite),
-        nota_paginacion=f"Usa offset={desplazamiento + limite} o start_line/end_line en pro_read_document.",
+        nota_paginacion=f"Usa desplazamiento={desplazamiento + limite} o linea_inicio/linea_fin en leer_documento.",
     )
 
 
@@ -1211,7 +1211,7 @@ def obtener_esquema_documento(
         esquema = _navegar_obtener_esquema_documento(ruta_archivo, max_elementos=max_elementos)
         return serializar_toon(esquema)
     except Exception as exc:
-        log.error("[TOOL ERROR] obtener_esquema_documento: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] obtener_esquema_documento: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1232,52 +1232,52 @@ def buscar_en_documento(
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] buscar_en_documento: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] buscar_en_documento: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 @mcp.tool()
 async def escribir_documento(
-    ruta_archivo: Annotated[str, "Path to save document"],
-    contenido: Annotated[str, "Content to write (Markdown syntax supported for DOCX)"],
-    formato: Annotated[str, "Format: docx, md, txt"] = "docx",
-    es_anexar: Annotated[bool, "Append to existing file"] = False,
-    es_cifrar: Annotated[bool, "Encrypt output using AES-256"] = False,
-    contrasena: Annotated[str, "Password for encryption (if encrypt is True)"] = ""
+    ruta_archivo: Annotated[str, "Ruta donde guardar el documento"],
+    contenido: Annotated[str, "Contenido a escribir (admite sintaxis Markdown para DOCX)"],
+    formato: Annotated[str, "Formato: docx, md, txt"] = "docx",
+    es_anexar: Annotated[bool, "Anexar al archivo existente"] = False,
+    es_cifrar: Annotated[bool, "Cifrar la salida usando AES-256"] = False,
+    contrasena: Annotated[str, "Contrasena de cifrado (si es_cifrar es True)"] = ""
 ) -> str:
-    """Write or modify documents with full formatting support."""
-    params = {
-        "file_path": ruta_archivo, 
-        "content": contenido, 
-        "format": formato, 
-        "append": es_anexar, 
-        "encrypt": es_cifrar, 
-        "password": contrasena
+    """Escribe o modifica documentos con soporte completo de formato."""
+    parametros = {
+        "ruta_archivo": ruta_archivo,
+        "contenido": contenido,
+        "formato": formato,
+        "anexar": es_anexar,
+        "cifrar": es_cifrar,
+        "contrasena": contrasena,
     }
-    res = await lucero_executor.execute("mcp", "write_document", params)
+    res = await ejecutor_lucero.ejecutar("mcp", "escritura", parametros)
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
 async def transformar_documento(
-    ruta_origen: Annotated[str, "Path to source document"],
-    formato_destino: Annotated[str, "Target format: pdf, docx, md"],
-    ruta_salida: Annotated[str | None, "Optional custom output path"] = None
+    ruta_origen: Annotated[str, "Ruta al documento de origen"],
+    formato_destino: Annotated[str, "Formato destino: pdf, docx, md"],
+    ruta_salida: Annotated[str | None, "Ruta de salida personalizada opcional"] = None
 ) -> str:
-    """Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD."""
-    res = await lucero_executor.execute("mcp", "transform_document", {
-        "source_path": ruta_origen,
-        "target_format": formato_destino,
-        "output_path": ruta_salida
+    """Convierte entre formatos de documento (por ejemplo, DOCX a PDF o Markdown)."""
+    res = await ejecutor_lucero.ejecutar("mcp", "transformacion", {
+        "ruta_origen": ruta_origen,
+        "formato_destino": formato_destino,
+        "ruta_salida": ruta_salida,
     })
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
 async def cifrar_documento(
-    ruta_archivo: Annotated[str, "Path to the file to encrypt"],
-    contrasena: Annotated[str, "Password for AES-256 encryption"],
-    ruta_salida: Annotated[str | None, "Optional custom output path"] = None
+    ruta_archivo: Annotated[str, "Ruta al archivo a cifrar"],
+    contrasena: Annotated[str, "Contrasena para cifrado AES-256"],
+    ruta_salida: Annotated[str | None, "Ruta de salida personalizada opcional"] = None
 ) -> str:
-    """Encrypt documents with AES-256 and PBKDF2."""
-    res = await lucero_executor.execute("mcp", "encrypt_document", {"file_path": ruta_archivo, "password": contrasena, "output_path": ruta_salida})
+    """Cifra documentos con AES-256-GCM y derivacion PBKDF2."""
+    res = await ejecutor_lucero.ejecutar("mcp", "cifrado", {"ruta_archivo": ruta_archivo, "contrasena": contrasena, "ruta_salida": ruta_salida})
     return serializar_respuesta_compacta(res)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1294,12 +1294,12 @@ async def comparar_documentos(
     puntos en común, contradicciones explícitas y vacíos de información (gaps).
     """
     from .herramientas_elite import comparar_documentos_impl
-    log.info("[TOOL] compare_documents: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] compare_documents: %d archivos", len(rutas_documentos))
     try:
         res = await comparar_documentos_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] compare_documents: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] compare_documents: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1314,12 +1314,12 @@ async def extraer_selectivo(
     Especialmente útil para aislar fechas, tablas o nombres de personas/organizaciones de forma limpia.
     """
     from .herramientas_elite import extraer_selectivo_impl
-    log.info("[TOOL] extract_selective: %s (%s)", ruta_documento, tipo_extraccion)
+    registro.info("[HERRAMIENTA] extract_selective: %s (%s)", ruta_documento, tipo_extraccion)
     try:
         res = await extraer_selectivo_impl(ruta_documento, tipo_extraccion, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] extract_selective: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] extract_selective: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1333,12 +1333,12 @@ async def detectar_conflictos(
     fechas contradictorias para un mismo suceso) entre múltiples documentos.
     """
     from .herramientas_elite import detectar_conflictos_impl
-    log.info("[TOOL] detect_conflicts: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] detect_conflicts: %d archivos", len(rutas_documentos))
     try:
         res = await detectar_conflictos_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] detect_conflicts: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] detect_conflicts: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1352,12 +1352,12 @@ async def generar_resumen(
     Genera un resumen inteligente y adaptado al tipo solicitado en español para un documento largo.
     """
     from .herramientas_elite import generar_resumen_impl
-    log.info("[TOOL] generate_summary: %s (%s)", ruta_documento, tipo_resumen)
+    registro.info("[HERRAMIENTA] generate_summary: %s (%s)", ruta_documento, tipo_resumen)
     try:
         res = await generar_resumen_impl(ruta_documento, tipo_resumen, ctx=ctx)
         return serializar_respuesta_compacta({"resumen": res})
     except Exception as exc:
-        log.error("[TOOL ERROR] generate_summary: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] generate_summary: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1371,12 +1371,12 @@ async def crear_lista_verificacion(
     de tareas e hitos estructurada en JSON.
     """
     from .herramientas_elite import crear_checklist_impl
-    log.info("[TOOL] create_checklist: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] create_checklist: %s", ruta_documento)
     try:
         res = await crear_checklist_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] create_checklist: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] create_checklist: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1389,12 +1389,12 @@ async def extraer_linea_tiempo(
     Extrae todos los eventos con fecha de un documento de forma estructurada y los ordena cronológicamente.
     """
     from .herramientas_elite import extraer_cronograma_impl
-    log.info("[TOOL] extract_timeline: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] extract_timeline: %s", ruta_documento)
     try:
         res = await extraer_cronograma_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] extract_timeline: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] extract_timeline: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1408,12 +1408,12 @@ async def generar_rubrica(
     y ponderaciones basados en el texto provisto.
     """
     from .herramientas_elite import generar_rubrica_impl
-    log.info("[TOOL] generate_rubric: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] generate_rubric: %s", ruta_documento)
     try:
         res = await generar_rubrica_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] generate_rubric: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] generate_rubric: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1427,12 +1427,12 @@ async def fusion_inteligente(
     y redactando un texto maestro consolidado en formato Markdown.
     """
     from .herramientas_elite import fusion_inteligente_impl
-    log.info("[TOOL] smart_merge: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] smart_merge: %d archivos", len(rutas_documentos))
     try:
         res = await fusion_inteligente_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta({"merged_content": res})
     except Exception as exc:
-        log.error("[TOOL ERROR] smart_merge: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] smart_merge: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1446,12 +1446,12 @@ async def validar_estructura(
     advertencias menores y otorgando una calificación general del diseño del contenido de 0 a 100.
     """
     from .herramientas_elite import validar_estructura_impl
-    log.info("[TOOL] validate_structure: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] validate_structure: %s", ruta_documento)
     try:
         res = await validar_estructura_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] validate_structure: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] validate_structure: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1465,12 +1465,12 @@ async def puntuar_calidad_ocr(
     caracteres extraños o errores tipográficos sistemáticos del escaneo.
     """
     from .herramientas_elite import calidad_ocr_impl
-    log.info("[TOOL] ocr_quality_score: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] ocr_quality_score: %s", ruta_documento)
     try:
         res = await calidad_ocr_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] ocr_quality_score: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] ocr_quality_score: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1484,12 +1484,12 @@ async def referencia_cruzada(
     Identifica de qué forma se mencionan, citan o contradicen.
     """
     from .herramientas_elite import mapa_referencias_impl
-    log.info("[TOOL] cross_reference: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] cross_reference: %d archivos", len(rutas_documentos))
     try:
         res = await mapa_referencias_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] cross_reference: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] cross_reference: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1504,12 +1504,12 @@ async def verificar_completitud(
     indicando cuáles faltan y cómo completarlas.
     """
     from .herramientas_elite import verificacion_completitud_impl
-    log.info("[TOOL] completeness_check: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] completeness_check: %s", ruta_documento)
     try:
         res = await verificacion_completitud_impl(ruta_documento, secciones_esperadas, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] completeness_check: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] completeness_check: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1525,12 +1525,12 @@ async def procesar_lote(
     y devolviendo un reporte consolidado.
     """
     from .herramientas_elite import procesar_lote_impl
-    log.info("[TOOL] batch_process: %s (%s)", ruta_carpeta, accion)
+    registro.info("[HERRAMIENTA] batch_process: %s (%s)", ruta_carpeta, accion)
     try:
         res = await procesar_lote_impl(ruta_carpeta, accion, filtro_extension, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] batch_process: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] batch_process: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1545,12 +1545,12 @@ async def seguimiento_versiones(
     entre dos versiones del mismo archivo.
     """
     from .herramientas_elite import seguimiento_versiones_impl
-    log.info("[TOOL] version_tracking: %s vs %s", ruta_documento_1, ruta_documento_2)
+    registro.info("[HERRAMIENTA] version_tracking: %s vs %s", ruta_documento_1, ruta_documento_2)
     try:
         res = await seguimiento_versiones_impl(ruta_documento_1, ruta_documento_2, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] version_tracking: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] version_tracking: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1563,12 +1563,12 @@ async def crear_indice(
     Genera un índice temático y conceptual estructurado de temas clave discutidos en el documento.
     """
     from .herramientas_elite import crear_indice_impl
-    log.info("[TOOL] create_index: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] create_index: %s", ruta_documento)
     try:
         res = await crear_indice_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] create_index: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] create_index: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1582,12 +1582,12 @@ async def extraer_relaciones(
     entrelazados en la documentación.
     """
     from .herramientas_elite import extraer_relaciones_impl
-    log.info("[TOOL] extract_relationships: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] extract_relationships: %d archivos", len(rutas_documentos))
     try:
         res = await extraer_relaciones_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] extract_relationships: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] extract_relationships: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1601,12 +1601,12 @@ async def generar_pares_pregunta_respuesta(
     contenido del documento para facilitar entrenamiento o autoevaluación.
     """
     from .herramientas_elite import generar_preguntas_respuestas_impl
-    log.info("[TOOL] generate_qa_pairs: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] generate_qa_pairs: %s", ruta_documento)
     try:
         res = await generar_preguntas_respuestas_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] generate_qa_pairs: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] generate_qa_pairs: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1620,12 +1620,12 @@ async def crear_resumen_ejecutivo(
     documentos o carpetas complejas.
     """
     from .herramientas_elite import briefing_ejecutivo_impl
-    log.info("[TOOL] create_executive_brief: %d archivos", len(rutas_documentos))
+    registro.info("[HERRAMIENTA] create_executive_brief: %d archivos", len(rutas_documentos))
     try:
         res = await briefing_ejecutivo_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta({"briefing": res})
     except Exception as exc:
-        log.error("[TOOL ERROR] create_executive_brief: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] create_executive_brief: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1638,12 +1638,12 @@ async def generar_acciones(
     Extrae tareas accionables detalladas del documento con responsables implícitos y plazos inferidos.
     """
     from .herramientas_elite import generar_items_accion_impl
-    log.info("[TOOL] generate_action_items: %s", ruta_documento)
+    registro.info("[HERRAMIENTA] generate_action_items: %s", ruta_documento)
     try:
         res = await generar_items_accion_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] generate_action_items: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] generate_action_items: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1658,9 +1658,9 @@ def pptx_inspeccionar_diapositivas(
     limite: Annotated[int, "Maximo de diapositivas a devolver por llamada"] = 20,
 ) -> str:
     """Inspecciona diapositivas de un .pptx devolviendo formas, tablas, notas y coordenadas en cm."""
-    log.info("[TOOL] pptx_inspect_slides: %s (offset=%d, limit=%d)", ruta_pptx, desplazamiento, limite)
+    registro.info("[HERRAMIENTA] pptx_inspect_slides: %s (offset=%d, limit=%d)", ruta_pptx, desplazamiento, limite)
     try:
-        cirujano = PptxSurgeon(ruta_pptx)
+        cirujano = MotorPptx(ruta_pptx)
         diapositivas = cirujano.inspeccionar_diapositivas()
         paginado = paginar_lista(diapositivas, inicio=desplazamiento, limite=limite)
         resultado = {
@@ -1676,7 +1676,7 @@ def pptx_inspeccionar_diapositivas(
             nota_paginacion=f"Usa offset={desplazamiento + limite} en pptx_inspect_slides para ver mas diapositivas.",
         )
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_inspect_slides: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_inspect_slides: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1688,9 +1688,9 @@ def pptx_reemplazar_texto(
     ruta_salida: Annotated[str | None, "Ruta de salida opcional. Si se omite, sobrescribe el archivo"] = None,
 ) -> str:
     """Reemplaza texto en formas o tablas de un .pptx preservando el formato de runs."""
-    log.info("[TOOL] pptx_surgical_replace: %s ('%s' -> '%s')", ruta_pptx, texto_busqueda, texto_reemplazo)
+    registro.info("[HERRAMIENTA] pptx_surgical_replace: %s ('%s' -> '%s')", ruta_pptx, texto_busqueda, texto_reemplazo)
     try:
-        cirujano = PptxSurgeon(ruta_pptx)
+        cirujano = MotorPptx(ruta_pptx)
         total = cirujano.reemplazo_quirurgico_texto(
             texto_buscar=texto_busqueda,
             texto_reemplazo=texto_reemplazo,
@@ -1708,7 +1708,7 @@ def pptx_reemplazar_texto(
             "diff": diff_compacto,
         })
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_surgical_replace: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_surgical_replace: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1726,9 +1726,9 @@ def pptx_inyectar_imagen(
     """
     Inyecta una imagen o grafica con coordenadas metricas exactas en una diapositiva especifica.
     """
-    log.info("[TOOL] pptx_inject_image: %s (slide=%d, img=%s)", ruta_pptx, indice_diapositiva, ruta_imagen)
+    registro.info("[HERRAMIENTA] pptx_inject_image: %s (slide=%d, img=%s)", ruta_pptx, indice_diapositiva, ruta_imagen)
     try:
-        cirujano = PptxSurgeon(ruta_pptx)
+        cirujano = MotorPptx(ruta_pptx)
         exito = cirujano.inyectar_imagen_diapositiva(
             indice_diapositiva=indice_diapositiva,
             ruta_imagen=ruta_imagen,
@@ -1744,7 +1744,7 @@ def pptx_inyectar_imagen(
             "archivo_salida": ruta_salida or ruta_pptx
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_inject_image: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_inject_image: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1761,9 +1761,9 @@ def pptx_renderizar_latex(
     Renderiza una ecuacion matematica en sintaxis LaTeX a una imagen PNG de alta definicion (300 DPI)
     con fondo transparente mediante la cadena de proveedores de PPT-Master (CodeCogs, QuickLaTeX, MathPad).
     """
-    log.info("[TOOL] pptx_render_latex: %s -> %s", formula_latex, ruta_salida_png)
+    registro.info("[HERRAMIENTA] pptx_render_latex: %s -> %s", formula_latex, ruta_salida_png)
     try:
-        resultado = PptxSurgeon.renderizar_formula_latex(
+        resultado = MotorPptx.renderizar_formula_latex(
             formula_latex=formula_latex,
             ruta_salida_png=ruta_salida_png,
             dpi=dpi,
@@ -1773,7 +1773,7 @@ def pptx_renderizar_latex(
         )
         return serializar_respuesta_compacta(resultado)
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_render_latex: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_render_latex: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1789,9 +1789,9 @@ def pptx_compilar_desde_svg(
     Compila un conjunto de diapositivas disenadas en SVG a una presentacion PowerPoint editable
     utilizando el compilador DrawingML de PPT-Master, garantizando nitidez vectorial a cualquier escala.
     """
-    log.info("[TOOL] pptx_compile_from_svg: %d diapositivas -> %s", len(rutas_svg), ruta_salida_pptx)
+    registro.info("[HERRAMIENTA] pptx_compile_from_svg: %d diapositivas -> %s", len(rutas_svg), ruta_salida_pptx)
     try:
-        exito = PptxSurgeon.compilar_desde_svg(
+        exito = MotorPptx.compilar_desde_svg(
             archivos_svg=rutas_svg,
             ruta_salida_pptx=ruta_salida_pptx,
             formato_lienzo=formato_lienzo,
@@ -1804,7 +1804,7 @@ def pptx_compilar_desde_svg(
             "total_diapositivas": len(rutas_svg)
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_compile_from_svg: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_compile_from_svg: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1817,9 +1817,9 @@ def pptx_a_markdown(
     Extrae el contenido completo de una presentacion PPTX a Markdown estructurado,
     incluyendo titulos, texto por diapositiva, tablas y notas del orador.
     """
-    log.info("[TOOL] pptx_to_markdown: %s", ruta_pptx)
+    registro.info("[HERRAMIENTA] pptx_to_markdown: %s", ruta_pptx)
     try:
-        md = PptxSurgeon.extraer_a_markdown(ruta_pptx, ruta_salida_md=ruta_salida_md)
+        md = MotorPptx.extraer_a_markdown(ruta_pptx, ruta_salida_md=ruta_salida_md)
         return json.dumps({
             "exito": True,
             "archivo": ruta_pptx,
@@ -1828,7 +1828,7 @@ def pptx_a_markdown(
             "markdown": md
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_to_markdown: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_to_markdown: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1841,12 +1841,12 @@ def pptx_a_svg(
     Convierte una presentacion PPTX en una coleccion de archivos SVG individuales
     leyendo directamente el arbol OOXML sin requerir PowerPoint instalado.
     """
-    log.info("[TOOL] pptx_to_svg: %s -> %s", ruta_pptx, ruta_directorio_salida)
+    registro.info("[HERRAMIENTA] pptx_to_svg: %s -> %s", ruta_pptx, ruta_directorio_salida)
     try:
-        res = PptxSurgeon.convertir_a_svg(ruta_pptx, ruta_directorio_salida)
+        res = MotorPptx.convertir_a_svg(ruta_pptx, ruta_directorio_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] pptx_to_svg: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] pptx_to_svg: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1858,12 +1858,12 @@ def inspeccionar_hojas_excel(
     Inspecciona la totalidad de hojas de un libro Excel:
     nombre, visibilidad, dimensiones, total de filas y columnas con datos, tablas y celdas combinadas.
     """
-    log.info("[TOOL] inspect_excel_sheets: %s", ruta_excel)
+    registro.info("[HERRAMIENTA] inspect_excel_sheets: %s", ruta_excel)
     try:
-        res = ExcelSurgeon.inspect_sheets(ruta_excel)
+        res = MotorXlsx.inspeccionar_hojas_archivo(ruta_excel)
         return serializar_toon(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] inspect_excel_sheets: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inspect_excel_sheets: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1878,12 +1878,12 @@ def inspeccionar_celdas_excel(
     Inspecciona en profundidad un rango de celdas o filas de una hoja de calculo:
     extrae valores, formulas, tipos de datos y metadatos de estilo.
     """
-    log.info("[TOOL] inspect_excel_cells: %s (hoja=%s, rango=%s)", ruta_excel, nombre_hoja, rango_celdas)
+    registro.info("[HERRAMIENTA] inspect_excel_cells: %s (hoja=%s, rango=%s)", ruta_excel, nombre_hoja, rango_celdas)
     try:
-        res = ExcelSurgeon.inspect_cells(ruta_excel, nombre_hoja, rango_celdas, max_filas)
+        res = MotorXlsx.inspeccionar_celdas_archivo(ruta_excel, nombre_hoja, rango_celdas, max_filas)
         return serializar_toon(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] inspect_excel_cells: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inspect_excel_cells: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1900,12 +1900,12 @@ def reemplazar_celda_excel(
     Modifica atomicamente una celda en una hoja de Excel garantizando el principio
     de ZERO FORMAT LOSS: preserva intactas la fuente, bordes, rellenos y alineacion original.
     """
-    log.info("[TOOL] surgical_replace_excel_cell: %s en %s -> %s", ruta_excel, coordenada, valor_nuevo)
+    registro.info("[HERRAMIENTA] surgical_replace_excel_cell: %s en %s -> %s", ruta_excel, coordenada, valor_nuevo)
     try:
-        res = ExcelSurgeon.surgical_replace_cell(ruta_excel, coordenada, valor_nuevo, nombre_hoja, es_formula, ruta_salida)
+        res = MotorXlsx.reemplazar_celda_archivo(ruta_excel, coordenada, valor_nuevo, nombre_hoja, es_formula, ruta_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_replace_excel_cell: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_replace_excel_cell: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1924,14 +1924,14 @@ def inyectar_tabla_excel(
     Inyecta una tabla o conjunto de datos estructurados en una hoja de calculo,
     con autoajuste inteligente de anchos de columna y preservacion de formulas.
     """
-    log.info("[TOOL] surgical_inject_excel_table: %s en %s (%d filas)", ruta_excel, celda_inicio, len(filas))
+    registro.info("[HERRAMIENTA] surgical_inject_excel_table: %s en %s (%d filas)", ruta_excel, celda_inicio, len(filas))
     try:
-        res = ExcelSurgeon.surgical_inject_table(
+        res = MotorXlsx.inyectar_tabla_archivo(
             ruta_excel, celda_inicio, encabezados, filas, nombre_hoja, nombre_tabla, es_estilo_aurora, ruta_salida
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_inject_excel_table: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_inject_excel_table: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1948,14 +1948,14 @@ def buscar_reemplazar_excel(
     Busca y reemplaza cadenas de texto en las celdas de una o todas las hojas del libro,
     conservando intactas las formulas, fuentes, colores, bordes y formatos numericos.
     """
-    log.info("[TOOL] surgical_search_replace_excel: %s ('%s' -> '%s')", ruta_excel, texto_busqueda, texto_reemplazo)
+    registro.info("[HERRAMIENTA] surgical_search_replace_excel: %s ('%s' -> '%s')", ruta_excel, texto_busqueda, texto_reemplazo)
     try:
-        res = ExcelSurgeon.surgical_search_replace(
+        res = MotorXlsx.buscar_reemplazar_archivo(
             ruta_excel, texto_busqueda, texto_reemplazo, nombre_hoja, es_coincidencia_exacta, ruta_salida
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
-        log.error("[TOOL ERROR] surgical_search_replace_excel: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] surgical_search_replace_excel: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -1987,9 +1987,9 @@ def normalizar_evidencia_academica(
             estructurar_portada_institucional,
             limpiar_cuerpo_y_titulos_apa,
         )
-        surgeon = DocxSurgeon(ruta_docx)
+        surgeon = MotorDocx(ruta_docx)
         exito_portada = estructurar_portada_institucional(
-            surgeon=surgeon,
+            motor=surgeon,
             materia=materia,
             evidencia=evidencia,
             alumnos=alumnos,
@@ -2000,7 +2000,7 @@ def normalizar_evidencia_academica(
         )
         entradas_tuplas = [(item[0], int(item[1]), int(item[2])) for item in entradas_indice]
         exito_indice = estructurar_indice_general(
-            surgeon=surgeon,
+            motor=surgeon,
             entradas=entradas_tuplas,
             ancla_fin_indice=ancla_fin_indice,
         )
@@ -2014,7 +2014,7 @@ def normalizar_evidencia_academica(
             "commit": commit_res,
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
-        log.error("[TOOL ERROR] normalizar_evidencia_academica: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] normalizar_evidencia_academica: %s", exc, exc_info=True)
         return json.dumps({"error": str(exc)}, ensure_ascii=False)
 
 
@@ -2153,12 +2153,12 @@ _registrar_alias_compatibilidad()
 # ENTRYPOINT
 # ─────────────────────────────────────────────────────────────────────────────
 
-def run() -> None:
-    log.info("Iniciando LUCERO v1.1.0 MCP Server...")
+def ejecutar_servidor() -> None:
+    registro.info("Iniciando LUCERO v1.1.0 MCP Server...")
     mcp.run()
 
 
-ejecutar = run
+ejecutar = ejecutar_servidor
 
 if __name__ == "__main__":
-    run()
+    ejecutar_servidor()

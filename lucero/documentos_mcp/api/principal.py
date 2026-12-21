@@ -1,43 +1,51 @@
+"""Aplicacion FastAPI principal del submodulo documentos_mcp."""
+
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
 
-from ..configuracion import settings
+from ..configuracion import configuracion
 from .rutas import ejecutar
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    log.info("server_starting", host=settings.HOST, port=settings.PORT)
-    settings.STORAGE_PATH.mkdir(exist_ok=True)
-    settings.TEMP_PATH.mkdir(exist_ok=True)
+async def ciclo_vida(_aplicacion: FastAPI) -> AsyncIterator[None]:
+    registro.info("servidor_iniciando", host=configuracion.HOST, puerto=configuracion.PORT)
+    configuracion.STORAGE_PATH.mkdir(exist_ok=True)
+    configuracion.TEMP_PATH.mkdir(exist_ok=True)
     yield
-    log.info("server_stopping")
+    registro.info("servidor_deteniendo")
 
-app = FastAPI(
-    title="MCP Documents Pro (LUCERO)",
-    description="Universal document processing MCP server",
-    version="1.0.0",
-    lifespan=lifespan
+
+aplicacion = FastAPI(
+    title="MCP Documentos Pro (LUCERO)",
+    description="Servidor MCP universal para procesamiento de documentos",
+    version="2.0.0",
+    lifespan=ciclo_vida,
 )
 
-app.include_router(ejecutar.router)
+aplicacion.include_router(ejecutar.enrutador)
 
-@app.get("/")
-async def root():
+
+@aplicacion.get("/")
+async def raiz() -> dict[str, str]:
     return {
-        "name": "MCP Documents Pro (LUCERO)",
-        "version": "1.0.0",
-        "status": "running"
+        "nombre": "MCP Documentos Pro (LUCERO)",
+        "version": "2.0.0",
+        "estado": "en_ejecucion",
     }
+
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
-        app,
-        host=settings.HOST,
-        port=settings.PORT,
-        log_config=None
+        aplicacion,
+        host=configuracion.HOST,
+        port=configuracion.PORT,
+        log_config=None,
     )

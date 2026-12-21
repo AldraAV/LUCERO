@@ -1,3 +1,5 @@
+"""Cifrado AES-256-GCM con derivacion de clave PBKDF2."""
+
 import os
 from pathlib import Path
 
@@ -7,128 +9,124 @@ from Crypto.Hash import SHA256
 from Crypto.Protocol.KDF import PBKDF2
 from Crypto.Random import get_random_bytes
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
-class AES256Crypto:
-    """AES-256-GCM encryption with PBKDF2 key derivation."""
-    
-    SALT_SIZE = 16
-    IV_SIZE = 12  # GCM IV
-    TAG_SIZE = 16
-    KEY_SIZE = 32  # 256 bits
-    ITERATIONS = 100_000  # PBKDF2
-    CHUNK_SIZE = 8192
-    
-    async def encrypt_file(
+
+class CifradorAES256:
+    """Cifrado AES-256-GCM con derivacion de clave PBKDF2."""
+
+    TAMANO_SAL = 16
+    TAMANO_IV = 12  # Vector de inicializacion GCM
+    TAMANO_ETIQUETA = 16
+    TAMANO_CLAVE = 32  # 256 bits
+    ITERACIONES = 100_000  # PBKDF2
+    TAMANO_BLOQUE = 8192
+
+    async def cifrar_archivo(
         self,
-        file_path: str,
-        password: str,
-        output_path: str | None = None
+        ruta_archivo: str,
+        contrasena: str,
+        ruta_salida: str | None = None,
     ) -> str:
-        """Encrypt file with AES-256-GCM."""
-        
-        input_file = Path(file_path)
-        if not input_file.exists():
-            raise FileNotFoundError(f"File not found: {file_path}")
-        
-        if not output_path:
-            output_path = str(input_file.with_suffix(input_file.suffix + ".enc"))
-        
-        output_file = Path(output_path)
-        output_file.parent.mkdir(parents=True, exist_ok=True)
-        
+        """Cifra un archivo con AES-256-GCM."""
+        archivo_entrada = Path(ruta_archivo)
+        if not archivo_entrada.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_archivo}")
+
+        if not ruta_salida:
+            ruta_salida = str(archivo_entrada.with_suffix(archivo_entrada.suffix + ".enc"))
+
+        archivo_salida = Path(ruta_salida)
+        archivo_salida.parent.mkdir(parents=True, exist_ok=True)
+
         try:
-            # Generate salt & derive key
-            salt = get_random_bytes(self.SALT_SIZE)
-            key = PBKDF2(
-                password,
-                salt,
-                dkLen=self.KEY_SIZE,
-                count=self.ITERATIONS,
-                hmac_hash_module=SHA256
+            sal = get_random_bytes(self.TAMANO_SAL)
+            clave = PBKDF2(
+                contrasena,
+                sal,
+                dkLen=self.TAMANO_CLAVE,
+                count=self.ITERACIONES,
+                hmac_hash_module=SHA256,
             )
-            
-            # Create cipher
-            cipher = AES.new(key, AES.MODE_GCM)
-            iv = cipher.nonce  # GCM generates nonce
-            
-            # Write: salt + IV + encrypted_data + tag
-            with open(input_file, 'rb') as infile, open(output_file, 'wb') as outfile:
-                outfile.write(salt)
-                outfile.write(iv)
-                
-                # Encrypt in chunks
-                while chunk := infile.read(self.CHUNK_SIZE):
-                    ciphertext = cipher.encrypt(chunk)
-                    outfile.write(ciphertext)
-                
-                # Append auth tag
-                tag = cipher.digest()
-                outfile.write(tag)
-            
-            log.info(
-                "file_encrypted",
-                input=str(input_file),
-                output=str(output_file),
-                size_bytes=input_file.stat().st_size
+
+            cifrador = AES.new(clave, AES.MODE_GCM)
+            iv = cifrador.nonce
+
+            with open(archivo_entrada, "rb") as entrada, open(archivo_salida, "wb") as salida:
+                salida.write(sal)
+                salida.write(iv)
+
+                while bloque := entrada.read(self.TAMANO_BLOQUE):
+                    texto_cifrado = cifrador.encrypt(bloque)
+                    salida.write(texto_cifrado)
+
+                etiqueta = cifrador.digest()
+                salida.write(etiqueta)
+
+            registro.info(
+                "archivo_cifrado",
+                entrada=str(archivo_entrada),
+                salida=str(archivo_salida),
+                tamano_bytes=archivo_entrada.stat().st_size,
             )
-            
-            return str(output_file)
-        
+
+            return str(archivo_salida)
+
         except Exception:
-            if output_file.exists():
-                output_file.unlink()
+            if archivo_salida.exists():
+                archivo_salida.unlink()
             raise
-    
-    async def decrypt_file(
+
+    async def descifrar_archivo(
         self,
-        encrypted_path: str,
-        password: str,
-        output_path: str | None = None
+        ruta_cifrada: str,
+        contrasena: str,
+        ruta_salida: str | None = None,
     ) -> str:
-        """Decrypt AES-256-GCM file."""
-        
-        encrypted_file = Path(encrypted_path)
-        if not encrypted_file.exists():
-            raise FileNotFoundError(f"File not found: {encrypted_path}")
-        
-        if not output_path:
-            output_path = str(encrypted_file.with_suffix(''))
-        
-        output_file = Path(output_path)
-        
+        """Descifra un archivo protegido con AES-256-GCM."""
+        archivo_cifrado = Path(ruta_cifrada)
+        if not archivo_cifrado.exists():
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_cifrada}")
+
+        if not ruta_salida:
+            ruta_salida = str(archivo_cifrado.with_suffix(""))
+
+        archivo_salida = Path(ruta_salida)
+
         try:
-            with open(encrypted_file, 'rb') as f:
-                salt = f.read(self.SALT_SIZE)
-                iv = f.read(self.IV_SIZE)
-                
-                # Derive key
-                key = PBKDF2(
-                    password, 
-                    salt, 
-                    dkLen=self.KEY_SIZE, 
-                    count=self.ITERATIONS,
-                    hmac_hash_module=SHA256
+            with open(archivo_cifrado, "rb") as archivo:
+                sal = archivo.read(self.TAMANO_SAL)
+                iv = archivo.read(self.TAMANO_IV)
+
+                clave = PBKDF2(
+                    contrasena,
+                    sal,
+                    dkLen=self.TAMANO_CLAVE,
+                    count=self.ITERACIONES,
+                    hmac_hash_module=SHA256,
                 )
-                
-                # Create cipher
-                cipher = AES.new(key, AES.MODE_GCM, nonce=iv)
-                
-                # Read & decrypt
-                ciphertext = f.read()[:-self.TAG_SIZE]  # Exclude tag
-                # Read auth tag from the end
-                f.seek(-self.TAG_SIZE, os.SEEK_END)
-                tag = f.read(self.TAG_SIZE)
-                
-                plaintext = cipher.decrypt(ciphertext)
-                cipher.verify(tag)  # Raises ValueError if auth fails
-            
-            with open(output_file, 'wb') as f:
-                f.write(plaintext)
-            
-            log.info("file_decrypted", input=str(encrypted_file), output=str(output_file))
-            return str(output_file)
-        
-        except ValueError as e:
-            log.error("decrypt_auth_fail", error=str(e))
-            raise ValueError("Decryption failed: invalid password or corrupted file") from e
+
+                cifrador = AES.new(clave, AES.MODE_GCM, nonce=iv)
+
+                texto_cifrado = archivo.read()[: -self.TAMANO_ETIQUETA]
+                archivo.seek(-self.TAMANO_ETIQUETA, os.SEEK_END)
+                etiqueta = archivo.read(self.TAMANO_ETIQUETA)
+
+                texto_plano = cifrador.decrypt(texto_cifrado)
+                cifrador.verify(etiqueta)
+
+            with open(archivo_salida, "wb") as archivo:
+                archivo.write(texto_plano)
+
+            registro.info(
+                "archivo_descifrado",
+                entrada=str(archivo_cifrado),
+                salida=str(archivo_salida),
+            )
+            return str(archivo_salida)
+
+        except ValueError as error:
+            registro.error("error_autenticacion_descifrado", error=str(error))
+            raise ValueError(
+                "Error al descifrar: contrasena invalida o archivo danado"
+            ) from error

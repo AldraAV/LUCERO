@@ -1,39 +1,40 @@
+"""Ruta HTTP de ejecucion de herramientas de documentos_mcp."""
+
 from typing import Annotated, Any
 
 import structlog
 from fastapi import APIRouter, Body, HTTPException
 
-from ...esquemas import ToolResponse
-from ...nucleo.ejecutor import ToolExecutor
+from ...esquemas import RespuestaHerramienta
+from ...nucleo.ejecutor import EjecutorHerramientas
 
-router = APIRouter()
-executor = ToolExecutor()
+enrutador = APIRouter()
+ejecutor = EjecutorHerramientas()
 
-log = structlog.get_logger()
+registro = structlog.get_logger()
 
 
-@router.post("/execute", response_model=ToolResponse)
-async def execute_tool(
-    platform: str,
-    tool_name: str,
-    params: Annotated[dict[str, Any], Body(...)],
-):
-    """Execute a tool on the specified platform."""
-
+@enrutador.post("/ejecutar", response_model=RespuestaHerramienta)
+async def ejecutar_herramienta(
+    plataforma: str,
+    nombre_herramienta: str,
+    parametros: Annotated[dict[str, Any], Body(...)],
+) -> RespuestaHerramienta:
+    """Ejecuta una herramienta en la plataforma especificada."""
     try:
-        result = await executor.execute(
-            platform,
-            tool_name=tool_name,
-            params=params,
+        resultado = await ejecutor.ejecutar(
+            plataforma,
+            nombre_herramienta=nombre_herramienta,
+            parametros=parametros,
         )
 
-        return ToolResponse(
-            success=result.get("success", False),
-            data=result.get("data", {}),
-            error=result.get("error"),
-            elapsed_ms=result.get("elapsed_ms", 0.0),
+        return RespuestaHerramienta(
+            success=resultado.get("success", False),
+            data=resultado.get("data", {}),
+            error=resultado.get("error"),
+            elapsed_ms=resultado.get("elapsed_ms", 0.0),
         )
 
-    except Exception as e:
-        log.error("execute_error", error=str(e), tool=tool_name)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+    except Exception as error:
+        registro.error("error_ejecucion", error=str(error), herramienta=nombre_herramienta)
+        raise HTTPException(status_code=500, detail=str(error)) from error

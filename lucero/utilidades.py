@@ -1,5 +1,5 @@
 """
-utils.py — Utilidades transversales: namespaces ECMA-376, logging y tipos comunes.
+utilidades.py — Utilidades transversales: espacios de nombres ECMA-376, registro y tipos comunes.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 import yaml
 
 # ─────────────────────────────────────────────────────────────────────────────
-# NAMESPACES COMPLETOS DE OFFICE OPEN XML (ECMA-376)
+# ESPACIOS DE NOMBRES COMPLETOS DE OFFICE OPEN XML (ECMA-376)
 # ─────────────────────────────────────────────────────────────────────────────
 NS: dict[str, str] = {
     "w":   "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
@@ -34,110 +34,110 @@ NS: dict[str, str] = {
 NS_INV: dict[str, str] = {v: k for k, v in NS.items()}
 
 
-def qn(prefix: str, local: str) -> str:
-    """Retorna el nombre calificado Clark-notation: {uri}local."""
-    return f"{{{NS[prefix]}}}{local}"
+def qn(prefijo: str, local: str) -> str:
+    """Retorna el nombre calificado en notacion Clark: {uri}local."""
+    return f"{{{NS[prefijo]}}}{local}"
 
 
-LOG_FORMAT = "%(asctime)s  %(levelname)-8s  [%(name)s]  %(message)s"
+FORMATO_REGISTRO = "%(asctime)s  %(levelname)-8s  [%(name)s]  %(message)s"
 
 
-def get_logger(name: str = "lucero") -> logging.Logger:
-    """Retorna un logger configurado con handler a stderr para no romper MCP."""
-    logger = logging.getLogger(name)
-    if logger.handlers:
-        return logger
+def obtener_registro(nombre: str = "lucero") -> logging.Logger:
+    """Retorna un logger configurado con salida a stderr para no romper MCP."""
+    registro = logging.getLogger(nombre)
+    if registro.handlers:
+        return registro
 
-    logger.setLevel(logging.DEBUG)
-    handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter(LOG_FORMAT, datefmt="%H:%M:%S"))
-    logger.addHandler(handler)
-    logger.propagate = False
-    return logger
-
-
-JsonDict = dict[str, Any]
+    registro.setLevel(logging.DEBUG)
+    manejador = logging.StreamHandler(sys.stderr)
+    manejador.setFormatter(logging.Formatter(FORMATO_REGISTRO, datefmt="%H:%M:%S"))
+    registro.addHandler(manejador)
+    registro.propagate = False
+    return registro
 
 
-def tag_local(tag: str) -> str:
-    """Extrae el nombre local de un tag Clark-notation: '{uri}local' -> 'local'."""
-    return tag.split("}")[-1] if "}" in tag else tag
+DiccionarioJson = dict[str, Any]
 
 
-def tag_prefix(tag: str) -> str:
+def etiqueta_local(etiqueta: str) -> str:
+    """Extrae el nombre local de una etiqueta en notacion Clark: '{uri}local' -> 'local'."""
+    return etiqueta.split("}")[-1] if "}" in etiqueta else etiqueta
+
+
+def prefijo_etiqueta(etiqueta: str) -> str:
     """Extrae el URI y lo convierte en prefijo legible usando NS_INV."""
-    if "}" in tag:
-        uri = tag.split("}")[0][1:]
+    if "}" in etiqueta:
+        uri = etiqueta.split("}")[0][1:]
         return NS_INV.get(uri, uri[:20])
     return ""
 
 
-def readable_tag(tag: str) -> str:
-    """Retorna 'w:p', 'w:r', etc. desde un tag Clark-notation."""
-    prefix = tag_prefix(tag)
-    local = tag_local(tag)
-    return f"{prefix}:{local}" if prefix else local
+def etiqueta_legible(etiqueta: str) -> str:
+    """Retorna 'w:p', 'w:r', etc. desde una etiqueta en notacion Clark."""
+    prefijo = prefijo_etiqueta(etiqueta)
+    local = etiqueta_local(etiqueta)
+    return f"{prefijo}:{local}" if prefijo else local
 
 
-def validate_docx(path: Path) -> None:
+def validar_docx(ruta: Path) -> None:
     """Lanza ValueError si el archivo no existe o no es un DOCX valido."""
-    if not path.exists():
-        raise ValueError(f"Archivo no encontrado: {path}")
-    if path.suffix.lower() != ".docx":
-        raise ValueError(f"No es un archivo .docx: {path}")
+    if not ruta.exists():
+        raise ValueError(f"Archivo no encontrado: {ruta}")
+    if ruta.suffix.lower() != ".docx":
+        raise ValueError(f"No es un archivo .docx: {ruta}")
 
 
-def validate_xlsx(path: Path) -> None:
+def validar_xlsx(ruta: Path) -> None:
     """Lanza ValueError si el archivo no existe o no es un Excel valido (.xlsx/.xlsm)."""
-    if not path.exists():
-        raise ValueError(f"Archivo no encontrado: {path}")
-    if path.suffix.lower() not in {".xlsx", ".xlsm", ".xltx", ".xltm"}:
-        raise ValueError(f"No es un archivo Excel valido (.xlsx/.xlsm): {path}")
+    if not ruta.exists():
+        raise ValueError(f"Archivo no encontrado: {ruta}")
+    if ruta.suffix.lower() not in {".xlsx", ".xlsm", ".xltx", ".xltm"}:
+        raise ValueError(f"No es un archivo Excel valido (.xlsx/.xlsm): {ruta}")
 
 
-def export_toon(data: dict | list) -> str:
+def exportar_toon(datos: dict | list) -> str:
     """
     Exporta datos en formato hibrido YAML+TOON para maxima eficiencia de tokens en LLMs.
     """
-    if isinstance(data, list):
-        if not data:
+    if isinstance(datos, list):
+        if not datos:
             return ""
-        if isinstance(data[0], dict):
-            out = ["# TOON format\n"]
-            keys = list(data[0].keys())
-            for item in data:
-                out.append(f"## {keys[0]}: {item.get(keys[0], 'N/A')}\n")
-                for k in keys[1:]:
-                    out.append(f"{k}: {item.get(k)}\n")
-                out.append("\n")
-            return "".join(out)
-        return yaml.dump(data, sort_keys=False, allow_unicode=True)
+        if isinstance(datos[0], dict):
+            salida = ["# TOON format\n"]
+            claves = list(datos[0].keys())
+            for elemento in datos:
+                salida.append(f"## {claves[0]}: {elemento.get(claves[0], 'N/A')}\n")
+                for clave in claves[1:]:
+                    salida.append(f"{clave}: {elemento.get(clave)}\n")
+                salida.append("\n")
+            return "".join(salida)
+        return yaml.dump(datos, sort_keys=False, allow_unicode=True)
 
-    if isinstance(data, dict):
-        metadata = {}
-        toon_blocks = []
+    if isinstance(datos, dict):
+        metadatos = {}
+        bloques_toon = []
 
-        for k, v in data.items():
-            if isinstance(v, list) and len(v) > 0 and isinstance(v[0], dict):
-                toon_blocks.append((k, v))
+        for clave, valor in datos.items():
+            if isinstance(valor, list) and len(valor) > 0 and isinstance(valor[0], dict):
+                bloques_toon.append((clave, valor))
             else:
-                metadata[k] = v
+                metadatos[clave] = valor
 
-        out = []
-        if metadata:
-            out.append("---")
-            out.append(yaml.dump(metadata, sort_keys=False, allow_unicode=True).strip())
-            out.append("---")
+        salida = []
+        if metadatos:
+            salida.append("---")
+            salida.append(yaml.dump(metadatos, sort_keys=False, allow_unicode=True).strip())
+            salida.append("---")
 
-        for k, v in toon_blocks:
-            out.append(f"\n# TOON format: {k}\n")
-            keys = list(v[0].keys())
-            for item in v:
-                out.append(f"## {keys[0]}: {item.get(keys[0], 'N/A')}\n")
-                for sub_k in keys[1:]:
-                    out.append(f"{sub_k}: {item.get(sub_k)}\n")
-                out.append("\n")
+        for clave, valor in bloques_toon:
+            salida.append(f"\n# TOON format: {clave}\n")
+            claves = list(valor[0].keys())
+            for elemento in valor:
+                salida.append(f"## {claves[0]}: {elemento.get(claves[0], 'N/A')}\n")
+                for subclave in claves[1:]:
+                    salida.append(f"{subclave}: {elemento.get(subclave)}\n")
+                salida.append("\n")
 
-        return "\n".join(out)
+        return "\n".join(salida)
 
-    return str(data)
+    return str(datos)
