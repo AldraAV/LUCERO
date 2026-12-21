@@ -25,15 +25,15 @@ from lucero.optimizador_tokens import (
     serializar_toon,
 )
 from lucero.servidor import (
-    batch_normalize_styles,
-    edit_section_layout,
-    get_document_outline,
-    inspect_xml_tree,
-    pptx_inspect_slides,
-    pptx_surgical_replace,
-    pro_read_document,
-    search_in_doc,
-    surgical_replace,
+    buscar_en_documento,
+    editar_diseno_seccion,
+    inspeccionar_arbol_xml,
+    leer_documento,
+    normalizar_estilos_lote,
+    obtener_esquema_documento,
+    pptx_inspeccionar_diapositivas,
+    pptx_reemplazar_texto,
+    reemplazar_texto,
 )
 from tests.prueba_motor_docx import _crear_docx_sintetico
 
@@ -110,11 +110,11 @@ def test_outline_y_search_en_txt(tmp_path: Path) -> None:
         "# Introduccion\nTexto inicial.\nDetalle extra.\n# Metodologia\nUso de agua pura.\nCierre.\n",
         encoding="utf-8",
     )
-    res_outline = get_document_outline(str(archivo))
+    res_outline = obtener_esquema_documento(str(archivo))
     assert "formato: .txt" in res_outline
     assert "elementos[2]{linea,titulo}:" in res_outline
 
-    res_search = json.loads(search_in_doc(str(archivo), consulta="agua pura", lineas_contexto=1))
+    res_search = json.loads(buscar_en_documento(str(archivo), consulta="agua pura", lineas_contexto=1))
     assert res_search["total_coincidencias_mostradas"] == 1
     assert "5: Uso de agua pura." in res_search["coincidencias"][0]["fragmento"]
 
@@ -123,13 +123,13 @@ def test_outline_y_search_en_docx(tmp_path: Path) -> None:
     docx_path = tmp_path / "prueba.docx"
     _crear_docx_sintetico(docx_path)
 
-    res_light = inspect_xml_tree(str(docx_path), max_parrafos=2, desplazamiento=0, es_ligero=True)
+    res_light = inspeccionar_arbol_xml(str(docx_path), max_parrafos=2, desplazamiento=0, es_ligero=True)
     assert "offset: 0" in res_light
     assert "paragraphs[2]{index,paraId,style,text}:" in res_light
     assert "runs" not in res_light
 
     res_rep = json.loads(
-        surgical_replace(
+        reemplazar_texto(
             ruta_docx=str(docx_path),
             texto_objetivo="Etiqueta en negrita:",
             texto_reemplazo="Etiqueta Editada:",
@@ -148,15 +148,15 @@ def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     pptx_path = tmp_path / "demo.pptx"
     prs.save(str(pptx_path))
 
-    res_outline = get_document_outline(str(pptx_path))
+    res_outline = obtener_esquema_documento(str(pptx_path))
     assert "total_diapositivas: 1" in res_outline
     assert "Titulo Diapositiva 1" in res_outline
 
-    res_insp = pptx_inspect_slides(str(pptx_path), desplazamiento=0, limite=1)
+    res_insp = pptx_inspeccionar_diapositivas(str(pptx_path), desplazamiento=0, limite=1)
     assert "total_diapositivas: 1" in res_insp
 
     res_rep = json.loads(
-        pptx_surgical_replace(
+        pptx_reemplazar_texto(
             ruta_pptx=str(pptx_path),
             texto_busqueda="Contenido original",
             texto_reemplazo="Contenido optimizado",
@@ -178,10 +178,10 @@ def test_outline_en_xlsx(tmp_path: Path) -> None:
     wb.save(str(xlsx_path))
     wb.close()
 
-    res_outline = get_document_outline(str(xlsx_path))
+    res_outline = obtener_esquema_documento(str(xlsx_path))
     assert "formato: .xlsx" in res_outline
 
-    res_search = json.loads(search_in_doc(str(xlsx_path), consulta="Eficiencia"))
+    res_search = json.loads(buscar_en_documento(str(xlsx_path), consulta="Eficiencia"))
     assert res_search["total_coincidencias_mostradas"] == 1
 
 
@@ -191,14 +191,14 @@ async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
     txt_path.write_text("\n".join(f"Linea {i}" for i in range(1, 51)), encoding="utf-8")
 
     res_rango = json.loads(
-        await pro_read_document(str(txt_path), linea_inicio=10, linea_fin=12)
+        await leer_documento(str(txt_path), linea_inicio=10, linea_fin=12)
     )
     assert res_rango["success"] is True
     assert "10: Linea 10" in res_rango["data"]["contenido"]
     assert "13: Linea 13" not in res_rango["data"]["contenido"]
 
     res_busq = json.loads(
-        await pro_read_document(str(txt_path), consulta_busqueda="Linea 25")
+        await leer_documento(str(txt_path), consulta_busqueda="Linea 25")
     )
     assert res_busq["success"] is True
     assert res_busq["data"]["total_coincidencias_mostradas"] == 1
@@ -218,7 +218,7 @@ def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     doc.add_paragraph("Segundo parrafo de prueba.")
     doc.save(str(docx_path))
 
-    res_layout = edit_section_layout(
+    res_layout = editar_diseno_seccion(
         ruta_archivo=str(docx_path),
         margenes_twips={"top": 1440, "bottom": 1440, "left": 1440, "right": 1440},
         tamano_pagina_twips={"w": 12240, "h": 15840},
@@ -228,7 +228,7 @@ def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     assert "1 secciones" in res_layout
     assert "1 encabezados" in res_layout
 
-    res_styles = batch_normalize_styles(
+    res_styles = normalizar_estilos_lote(
         ruta_archivo=str(docx_path),
         xpath_objetivo="//w:body/w:p",
         es_actualizar_predeterminados=True,

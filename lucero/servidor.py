@@ -6,9 +6,7 @@ Expone las herramientas quirúrgicas como Tools MCP usando FastMCP.
 from __future__ import annotations
 
 import json
-import os
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -56,12 +54,14 @@ registro = obtener_registro("lucero.servidor")
 mcp = FastMCP(
     name="LUCERO",
     instructions=(
-        "Servidor MCP de manipulacion quirurgica de documentos .docx y presentaciones .pptx (PPT-Master).\n"
-        "Opera directamente sobre el XML interno (ECMA-376) y DrawingML con precision de nodo y zero format loss.\n\n"
+        "Servidor MCP de manipulacion quirurgica de documentos .docx, hojas .xlsx y presentaciones .pptx (PPT-Master).\n"
+        "Opera directamente sobre el XML interno (ECMA-376) y DrawingML con precision de nodo y sin perdida de formato.\n\n"
         "Capacidades integradas:\n"
-        "1. DOCX (LUCERO Core): inspect_xml_tree, surgical_replace, inject_apa_structure, commit_changes\n"
-        "2. PPTX (PPT-Master Hermano): pptx_inspect_slides, pptx_surgical_replace, pptx_inject_image, "
-        "pptx_compile_from_svg, pptx_render_latex, pptx_to_markdown, pptx_to_svg\n"
+        "1. DOCX (LUCERO Nucleo): inspeccionar_arbol_xml, reemplazar_texto, inyectar_estructura_apa, confirmar_cambios\n"
+        "2. PPTX (PPT-Master): pptx_inspeccionar_diapositivas, pptx_reemplazar_texto, pptx_inyectar_imagen, "
+        "pptx_compilar_desde_svg, pptx_renderizar_latex, pptx_a_markdown, pptx_a_svg\n"
+        "3. XLSX (Excel): inspeccionar_hojas_excel, inspeccionar_celdas_excel, reemplazar_celda_excel, "
+        "inyectar_tabla_excel, buscar_reemplazar_excel\n"
     ),
 )
 
@@ -2019,142 +2019,11 @@ def normalizar_evidencia_academica(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# COMPATIBILIDAD RETROACTIVA (v1.1.0): ALIAS OBSOLETOS EN INGLES
-# Se retiran en v2.0.0. Pueden desactivarse con LUCERO_SIN_ALIAS_LEGADOS=1.
-# ─────────────────────────────────────────────────────────────────────────────
-
-inspect_xml_tree = inspeccionar_arbol_xml
-surgical_replace = reemplazar_texto
-lote_quirurgico = reemplazar_texto_lote
-inject_apa_structure = inyectar_estructura_apa
-commit_changes = confirmar_cambios
-list_apa_templates = listar_plantillas_apa
-run_xpath = ejecutar_xpath
-surgical_style_edit = editar_estilo
-edit_section_layout = editar_diseno_seccion
-batch_normalize_styles = normalizar_estilos_lote
-inspect_images = inspeccionar_imagenes
-surgical_replace_image = reemplazar_imagen
-surgical_inject_image = inyectar_imagen
-inject_toc = inyectar_tabla_contenido
-pro_read_document = leer_documento
-pro_write_document = escribir_documento
-pro_transform_document = transformar_documento
-pro_encrypt_document = cifrar_documento
-get_document_outline = obtener_esquema_documento
-search_in_doc = buscar_en_documento
-compare_documents = comparar_documentos
-extract_selective = extraer_selectivo
-detect_conflicts = detectar_conflictos
-smart_merge = fusion_inteligente
-validate_structure = validar_estructura
-ocr_quality_score = puntuar_calidad_ocr
-cross_reference = referencia_cruzada
-completeness_check = verificar_completitud
-batch_process = procesar_lote
-version_tracking = seguimiento_versiones
-create_index = crear_indice
-extract_relationships = extraer_relaciones
-extract_timeline = extraer_linea_tiempo
-generate_summary = generar_resumen
-generate_qa_pairs = generar_pares_pregunta_respuesta
-generate_rubric = generar_rubrica
-generate_action_items = generar_acciones
-create_checklist = crear_lista_verificacion
-create_executive_brief = crear_resumen_ejecutivo
-pptx_inspect_slides = pptx_inspeccionar_diapositivas
-pptx_surgical_replace = pptx_reemplazar_texto
-pptx_inject_image = pptx_inyectar_imagen
-pptx_render_latex = pptx_renderizar_latex
-pptx_compile_from_svg = pptx_compilar_desde_svg
-pptx_to_markdown = pptx_a_markdown
-pptx_to_svg = pptx_a_svg
-inspect_excel_sheets = inspeccionar_hojas_excel
-inspect_excel_cells = inspeccionar_celdas_excel
-surgical_replace_excel_cell = reemplazar_celda_excel
-surgical_inject_excel_table = inyectar_tabla_excel
-surgical_search_replace_excel = buscar_reemplazar_excel
-
-ALIAS_HERRAMIENTAS_OBSOLETAS: dict[str, tuple[str, Callable[..., Any]]] = {
-    "inspect_xml_tree": ("inspeccionar_arbol_xml", inspeccionar_arbol_xml),
-    "surgical_replace": ("reemplazar_texto", reemplazar_texto),
-    "lote_quirurgico": ("reemplazar_texto_lote", reemplazar_texto_lote),
-    "inject_apa_structure": ("inyectar_estructura_apa", inyectar_estructura_apa),
-    "commit_changes": ("confirmar_cambios", confirmar_cambios),
-    "list_apa_templates": ("listar_plantillas_apa", listar_plantillas_apa),
-    "run_xpath": ("ejecutar_xpath", ejecutar_xpath),
-    "surgical_style_edit": ("editar_estilo", editar_estilo),
-    "edit_section_layout": ("editar_diseno_seccion", editar_diseno_seccion),
-    "batch_normalize_styles": ("normalizar_estilos_lote", normalizar_estilos_lote),
-    "inspect_images": ("inspeccionar_imagenes", inspeccionar_imagenes),
-    "surgical_replace_image": ("reemplazar_imagen", reemplazar_imagen),
-    "surgical_inject_image": ("inyectar_imagen", inyectar_imagen),
-    "inject_toc": ("inyectar_tabla_contenido", inyectar_tabla_contenido),
-    "pro_read_document": ("leer_documento", leer_documento),
-    "pro_write_document": ("escribir_documento", escribir_documento),
-    "pro_transform_document": ("transformar_documento", transformar_documento),
-    "pro_encrypt_document": ("cifrar_documento", cifrar_documento),
-    "get_document_outline": ("obtener_esquema_documento", obtener_esquema_documento),
-    "search_in_doc": ("buscar_en_documento", buscar_en_documento),
-    "compare_documents": ("comparar_documentos", comparar_documentos),
-    "extract_selective": ("extraer_selectivo", extraer_selectivo),
-    "detect_conflicts": ("detectar_conflictos", detectar_conflictos),
-    "smart_merge": ("fusion_inteligente", fusion_inteligente),
-    "validate_structure": ("validar_estructura", validar_estructura),
-    "ocr_quality_score": ("puntuar_calidad_ocr", puntuar_calidad_ocr),
-    "cross_reference": ("referencia_cruzada", referencia_cruzada),
-    "completeness_check": ("verificar_completitud", verificar_completitud),
-    "batch_process": ("procesar_lote", procesar_lote),
-    "version_tracking": ("seguimiento_versiones", seguimiento_versiones),
-    "create_index": ("crear_indice", crear_indice),
-    "extract_relationships": ("extraer_relaciones", extraer_relaciones),
-    "extract_timeline": ("extraer_linea_tiempo", extraer_linea_tiempo),
-    "generate_summary": ("generar_resumen", generar_resumen),
-    "generate_qa_pairs": ("generar_pares_pregunta_respuesta", generar_pares_pregunta_respuesta),
-    "generate_rubric": ("generar_rubrica", generar_rubrica),
-    "generate_action_items": ("generar_acciones", generar_acciones),
-    "create_checklist": ("crear_lista_verificacion", crear_lista_verificacion),
-    "create_executive_brief": ("crear_resumen_ejecutivo", crear_resumen_ejecutivo),
-    "pptx_inspect_slides": ("pptx_inspeccionar_diapositivas", pptx_inspeccionar_diapositivas),
-    "pptx_surgical_replace": ("pptx_reemplazar_texto", pptx_reemplazar_texto),
-    "pptx_inject_image": ("pptx_inyectar_imagen", pptx_inyectar_imagen),
-    "pptx_render_latex": ("pptx_renderizar_latex", pptx_renderizar_latex),
-    "pptx_compile_from_svg": ("pptx_compilar_desde_svg", pptx_compilar_desde_svg),
-    "pptx_to_markdown": ("pptx_a_markdown", pptx_a_markdown),
-    "pptx_to_svg": ("pptx_a_svg", pptx_a_svg),
-    "inspect_excel_sheets": ("inspeccionar_hojas_excel", inspeccionar_hojas_excel),
-    "inspect_excel_cells": ("inspeccionar_celdas_excel", inspeccionar_celdas_excel),
-    "surgical_replace_excel_cell": ("reemplazar_celda_excel", reemplazar_celda_excel),
-    "surgical_inject_excel_table": ("inyectar_tabla_excel", inyectar_tabla_excel),
-    "surgical_search_replace_excel": ("buscar_reemplazar_excel", buscar_reemplazar_excel),
-}
-
-
-def _registrar_alias_compatibilidad() -> None:
-    """Registra alias obsoletos en FastMCP salvo que se desactiven explicitamente."""
-    desactivar = os.getenv("LUCERO_SIN_ALIAS_LEGADOS", "").strip().lower()
-    if desactivar in {"1", "true", "si", "yes", "on"}:
-        return
-    for nombre_legado, (nombre_nuevo, funcion) in ALIAS_HERRAMIENTAS_OBSOLETAS.items():
-        mcp.add_tool(
-            funcion,
-            name=nombre_legado,
-            description=(
-                f"[OBSOLETO] Alias de compatibilidad de '{nombre_nuevo}' "
-                f"(se retirara en v2.0). Usa '{nombre_nuevo}'."
-            ),
-        )
-
-
-_registrar_alias_compatibilidad()
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# ENTRYPOINT
+# PUNTO DE ENTRADA
 # ─────────────────────────────────────────────────────────────────────────────
 
 def ejecutar_servidor() -> None:
-    registro.info("Iniciando LUCERO v1.1.0 MCP Server...")
+    registro.info("Iniciando servidor MCP LUCERO v2.0.0...")
     mcp.run()
 
 

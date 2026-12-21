@@ -24,9 +24,9 @@ from lucero.servidor import (
     exportar_a_markdown,
     gestionar_bloques,
     gestionar_tablas,
-    inject_toc,
     insertar_bloques,
     insertar_tabla_apa,
+    inyectar_tabla_contenido,
     normalizar_evidencia_academica,
     reconstruir_indice,
 )
@@ -186,7 +186,7 @@ def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Pat
 
 def test_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
     res_toc = json.loads(
-        inject_toc(
+        inyectar_tabla_contenido(
             ruta_docx=str(docx_academico),
             texto_ancla="Introduccion",
             posicion="before",

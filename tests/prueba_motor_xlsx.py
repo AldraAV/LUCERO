@@ -20,11 +20,11 @@ from lucero.motor_xlsx import (
     MotorXlsx,
 )
 from lucero.servidor import (
-    inspect_excel_cells,
-    inspect_excel_sheets,
-    surgical_inject_excel_table,
-    surgical_replace_excel_cell,
-    surgical_search_replace_excel,
+    buscar_reemplazar_excel,
+    inspeccionar_celdas_excel,
+    inspeccionar_hojas_excel,
+    inyectar_tabla_excel,
+    reemplazar_celda_excel,
 )
 
 
@@ -235,8 +235,8 @@ def test_errores_esperados(libro_temporal: Path) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_mcp_inspect_excel_sheets(libro_temporal: Path) -> None:
-    """Valida la herramienta MCP inspect_excel_sheets."""
-    res_raw = inspect_excel_sheets(str(libro_temporal))
+    """Valida la herramienta MCP inspeccionar_hojas_excel."""
+    res_raw = inspeccionar_hojas_excel(str(libro_temporal))
     assert "error:" not in res_raw.lower()
     assert "Finanzas" in res_raw
     assert "Metricas" in res_raw
@@ -244,17 +244,17 @@ def test_mcp_inspect_excel_sheets(libro_temporal: Path) -> None:
 
 
 def test_mcp_inspect_excel_cells(libro_temporal: Path) -> None:
-    """Valida la herramienta MCP inspect_excel_cells."""
-    res_raw = inspect_excel_cells(str(libro_temporal), nombre_hoja="Finanzas", rango_celdas="B2")
+    """Valida la herramienta MCP inspeccionar_celdas_excel."""
+    res_raw = inspeccionar_celdas_excel(str(libro_temporal), nombre_hoja="Finanzas", rango_celdas="B2")
     assert "error:" not in res_raw.lower()
     assert "B2" in res_raw
     assert "1500" in res_raw
 
 
 def test_mcp_surgical_replace_excel_cell(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_replace_excel_cell."""
+    """Valida la herramienta MCP reemplazar_celda_excel."""
     salida = tmp_path / "mcp_replace.xlsx"
-    res_raw = surgical_replace_excel_cell(
+    res_raw = reemplazar_celda_excel(
         ruta_excel=str(libro_temporal),
         coordenada="B2",
         valor_nuevo="8888",
@@ -267,9 +267,9 @@ def test_mcp_surgical_replace_excel_cell(libro_temporal: Path, tmp_path: Path) -
 
 
 def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_inject_excel_table."""
+    """Valida la herramienta MCP inyectar_tabla_excel."""
     salida = tmp_path / "mcp_tabla.xlsx"
-    res_raw = surgical_inject_excel_table(
+    res_raw = inyectar_tabla_excel(
         ruta_excel=str(libro_temporal),
         celda_inicio="A10",
         encabezados=["Codigo", "Descripcion"],
@@ -290,9 +290,9 @@ def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -
 
 
 def test_mcp_surgical_search_replace_excel(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_search_replace_excel."""
+    """Valida la herramienta MCP buscar_reemplazar_excel."""
     salida = tmp_path / "mcp_buscar_reemplazar.xlsx"
-    res_raw = surgical_search_replace_excel(
+    res_raw = buscar_reemplazar_excel(
         ruta_excel=str(libro_temporal),
         texto_busqueda="Pagado",
         texto_reemplazo="Facturado",
