@@ -77,7 +77,7 @@ Or run the module directly using Python from your virtual environment:
 }
 ```
 
-> **v1.1.0 compatibility:** Primary tool names are now in Spanish (`snake_case`). All 51 legacy English names remain registered as `[OBSOLETO]` aliases during v1.1.x and can be disabled with `LUCERO_SIN_ALIAS_LEGADOS=1`. See the full mapping in [`docs/herramientas/alias_obsoletos.json`](docs/herramientas/alias_obsoletos.json).
+> **v2.0.0 migration:** LUCERO exposes strictly the **61 Spanish tools** with Spanish parameters and the `lucero` CLI command. If you are upgrading from `1.x`, see the full mapping table in [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md).
 
 ## Tools (61 primary)
 
@@ -109,7 +109,8 @@ These documents are written in Spanish:
 - [`docs/GUIA_REDACCION_ACADEMICA_Y_ANTIPATRONES_IA.md`](docs/GUIA_REDACCION_ACADEMICA_Y_ANTIPATRONES_IA.md): academic writing guide
 - [`RESOLUCION_ERRORES.md`](RESOLUCION_ERRORES.md): server troubleshooting protocol
 - [`instrucciones.md`](instrucciones.md): usage instructions for agents
-- [`CHANGELOG.md`](CHANGELOG.md): release notes and v1.1.0 migration guide
+- [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md): migration guide from `1.x` to `2.0.0` (tools, parameters and modules)
+- [`CHANGELOG.md`](CHANGELOG.md): release notes and v2.0.0 changelog
 
 ## License
 

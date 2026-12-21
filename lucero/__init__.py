@@ -14,4 +14,4 @@ __all__ = [
     "obtener_registro",
     "humanizar_documento_completo",
 ]
-__version__ = "1.1.0"
+__version__ = "2.0.0"
