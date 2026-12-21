@@ -3,28 +3,12 @@
   "name": "inspeccionar_celdas_excel",
   "parameters": {
     "properties": {
-      "cell_range": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Cell Range"
-      },
-      "excel_path": {
-        "title": "Excel Path",
-        "type": "string"
-      },
-      "max_rows": {
+      "max_filas": {
         "default": 100,
-        "title": "Max Rows",
+        "title": "Max Filas",
         "type": "integer"
       },
-      "sheet_name": {
+      "nombre_hoja": {
         "anyOf": [
           {
             "type": "string"
@@ -34,11 +18,27 @@
           }
         ],
         "default": null,
-        "title": "Sheet Name"
+        "title": "Nombre Hoja"
+      },
+      "rango_celdas": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Rango Celdas"
+      },
+      "ruta_excel": {
+        "title": "Ruta Excel",
+        "type": "string"
       }
     },
     "required": [
-      "excel_path"
+      "ruta_excel"
     ],
     "title": "inspeccionar_celdas_excelArguments",
     "type": "object"

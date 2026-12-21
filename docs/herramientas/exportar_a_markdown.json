@@ -3,11 +3,11 @@
   "name": "exportar_a_markdown",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
+      "ruta_docx": {
+        "title": "Ruta Docx",
         "type": "string"
       },
-      "output_path": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -17,11 +17,11 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "docx_path"
+      "ruta_docx"
     ],
     "title": "exportar_a_markdownArguments",
     "type": "object"

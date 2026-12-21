@@ -114,7 +114,7 @@ def test_outline_y_search_en_txt(tmp_path: Path) -> None:
     assert "formato: .txt" in res_outline
     assert "elementos[2]{linea,titulo}:" in res_outline
 
-    res_search = json.loads(search_in_doc(str(archivo), query="agua pura", context_lines=1))
+    res_search = json.loads(search_in_doc(str(archivo), consulta="agua pura", lineas_contexto=1))
     assert res_search["total_coincidencias_mostradas"] == 1
     assert "5: Uso de agua pura." in res_search["coincidencias"][0]["fragmento"]
 
@@ -123,16 +123,16 @@ def test_outline_y_search_en_docx(tmp_path: Path) -> None:
     docx_path = tmp_path / "prueba.docx"
     _crear_docx_sintetico(docx_path)
 
-    res_light = inspect_xml_tree(str(docx_path), max_paragraphs=2, offset=0, lightweight=True)
+    res_light = inspect_xml_tree(str(docx_path), max_parrafos=2, desplazamiento=0, es_ligero=True)
     assert "offset: 0" in res_light
     assert "paragraphs[2]{index,paraId,style,text}:" in res_light
     assert "runs" not in res_light
 
     res_rep = json.loads(
         surgical_replace(
-            docx_path=str(docx_path),
-            target_text="Etiqueta en negrita:",
-            replacement_text="Etiqueta Editada:",
+            ruta_docx=str(docx_path),
+            texto_objetivo="Etiqueta en negrita:",
+            texto_reemplazo="Etiqueta Editada:",
         )
     )
     assert res_rep["success"] is True
@@ -152,14 +152,14 @@ def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     assert "total_diapositivas: 1" in res_outline
     assert "Titulo Diapositiva 1" in res_outline
 
-    res_insp = pptx_inspect_slides(str(pptx_path), offset=0, limit=1)
+    res_insp = pptx_inspect_slides(str(pptx_path), desplazamiento=0, limite=1)
     assert "total_diapositivas: 1" in res_insp
 
     res_rep = json.loads(
         pptx_surgical_replace(
-            pptx_path=str(pptx_path),
-            search_text="Contenido original",
-            replace_text="Contenido optimizado",
+            ruta_pptx=str(pptx_path),
+            texto_busqueda="Contenido original",
+            texto_reemplazo="Contenido optimizado",
         )
     )
     assert res_rep["exito"] is True
@@ -181,7 +181,7 @@ def test_outline_en_xlsx(tmp_path: Path) -> None:
     res_outline = get_document_outline(str(xlsx_path))
     assert "formato: .xlsx" in res_outline
 
-    res_search = json.loads(search_in_doc(str(xlsx_path), query="Eficiencia"))
+    res_search = json.loads(search_in_doc(str(xlsx_path), consulta="Eficiencia"))
     assert res_search["total_coincidencias_mostradas"] == 1
 
 
@@ -191,14 +191,14 @@ async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
     txt_path.write_text("\n".join(f"Linea {i}" for i in range(1, 51)), encoding="utf-8")
 
     res_rango = json.loads(
-        await pro_read_document(str(txt_path), start_line=10, end_line=12)
+        await pro_read_document(str(txt_path), linea_inicio=10, linea_fin=12)
     )
     assert res_rango["success"] is True
     assert "10: Linea 10" in res_rango["data"]["contenido"]
     assert "13: Linea 13" not in res_rango["data"]["contenido"]
 
     res_busq = json.loads(
-        await pro_read_document(str(txt_path), search_query="Linea 25")
+        await pro_read_document(str(txt_path), consulta_busqueda="Linea 25")
     )
     assert res_busq["success"] is True
     assert res_busq["data"]["total_coincidencias_mostradas"] == 1
@@ -219,24 +219,24 @@ def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     doc.save(str(docx_path))
 
     res_layout = edit_section_layout(
-        file_path=str(docx_path),
-        margins_twips={"top": 1440, "bottom": 1440, "left": 1440, "right": 1440},
-        page_size_twips={"w": 12240, "h": 15840},
-        enforce_apa_page_number=True,
+        ruta_archivo=str(docx_path),
+        margenes_twips={"top": 1440, "bottom": 1440, "left": 1440, "right": 1440},
+        tamano_pagina_twips={"w": 12240, "h": 15840},
+        es_numeracion_apa=True,
     )
     assert res_layout.startswith("OK:")
     assert "1 secciones" in res_layout
     assert "1 encabezados" in res_layout
 
     res_styles = batch_normalize_styles(
-        file_path=str(docx_path),
-        target_xpath="//w:body/w:p",
-        update_doc_defaults=True,
-        set_font="Times New Roman",
-        set_size_half_pts=24,
-        set_align="left",
-        set_line_spacing=480,
-        set_space_after=0,
+        ruta_archivo=str(docx_path),
+        xpath_objetivo="//w:body/w:p",
+        es_actualizar_predeterminados=True,
+        nombre_fuente="Times New Roman",
+        tamano_medios_puntos=24,
+        alineacion="left",
+        interlineado=480,
+        espacio_posterior=0,
     )
     assert res_styles.startswith("OK:")
     assert "nodos actualizados" in res_styles

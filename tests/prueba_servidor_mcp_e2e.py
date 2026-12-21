@@ -65,7 +65,7 @@ def xlsx_mcp(tmp_path: Path) -> Path:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_e2e_inspect_xml_tree(docx_mcp: Path) -> None:
-    res = inspect_xml_tree(str(docx_mcp), max_paragraphs=5)
+    res = inspect_xml_tree(str(docx_mcp), max_parrafos=5)
     assert "error:" not in res.lower()
     assert "Etiqueta en negrita:" in res
 
@@ -145,15 +145,15 @@ def test_e2e_run_xpath(docx_mcp: Path) -> None:
 
 def test_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None:
     res_rep = surgical_replace(
-        docx_path=str(docx_mcp),
-        target_text="Etiqueta en negrita:",
-        replacement_text="Etiqueta Actualizada:",
+        ruta_docx=str(docx_mcp),
+        texto_objetivo="Etiqueta en negrita:",
+        texto_reemplazo="Etiqueta Actualizada:",
     )
     assert "error:" not in res_rep.lower()
     assert "1" in res_rep
 
     salida = tmp_path / "comprobado.docx"
-    res_com = commit_changes(docx_path=str(docx_mcp), output_path=str(salida))
+    res_com = commit_changes(ruta_docx=str(docx_mcp), ruta_salida=str(salida))
     assert "error:" not in res_com.lower()
     assert salida.exists()
     assert salida.stat().st_size > 0
@@ -161,20 +161,20 @@ def test_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None
 
 def test_e2e_surgical_style_edit(docx_mcp: Path) -> None:
     res = surgical_style_edit(
-        docx_path=str(docx_mcp),
-        xpath_expr="(//w:body//w:p)[1]",
-        properties={"align": "center", "bold": True},
+        ruta_docx=str(docx_mcp),
+        expresion_xpath="(//w:body//w:p)[1]",
+        propiedades={"align": "center", "bold": True},
     )
     assert "error:" not in res.lower()
 
 
 def test_e2e_inject_apa_structure(docx_mcp: Path) -> None:
     res = inject_apa_structure(
-        docx_path=str(docx_mcp),
-        anchor_text="Etiqueta en negrita:",
-        template_type="heading1",
-        content="Sección Uno",
-        position="after",
+        ruta_docx=str(docx_mcp),
+        texto_ancla="Etiqueta en negrita:",
+        tipo_plantilla="heading1",
+        contenido="Sección Uno",
+        posicion="after",
     )
     assert "error:" not in res.lower()
     assert "true" in res.lower() or "success" in res.lower() or "inyectados" in res.lower()
@@ -185,16 +185,16 @@ async def test_e2e_pro_write_and_read_document(tmp_path: Path) -> None:
     archivo_nuevo = tmp_path / "apa_generado.docx"
     contenido_md = "# Título Principal\n\n## Subtítulo Metodológico\n\nEste es un párrafo en formato APA 7."
     res_write = await pro_write_document(
-        file_path=str(archivo_nuevo),
-        content=contenido_md,
-        format="docx",
+        ruta_archivo=str(archivo_nuevo),
+        contenido=contenido_md,
+        formato="docx",
     )
     assert "error" not in res_write.lower() or '"success": true' in res_write.lower()
     assert archivo_nuevo.exists()
 
     res_read = await pro_read_document(
-        file_path=str(archivo_nuevo),
-        extract_type="text",
+        ruta_archivo=str(archivo_nuevo),
+        tipo_extraccion="text",
     )
     assert "Título Principal" in res_read
 
@@ -211,7 +211,7 @@ def test_e2e_inspect_excel_sheets(xlsx_mcp: Path) -> None:
 
 
 def test_e2e_inspect_excel_cells(xlsx_mcp: Path) -> None:
-    res = inspect_excel_cells(str(xlsx_mcp), sheet_name="Datos", cell_range="A1:B2")
+    res = inspect_excel_cells(str(xlsx_mcp), nombre_hoja="Datos", rango_celdas="A1:B2")
     assert "error:" not in res.lower()
     assert "Clave" in res
     assert "100" in res
@@ -220,11 +220,11 @@ def test_e2e_inspect_excel_cells(xlsx_mcp: Path) -> None:
 def test_e2e_surgical_replace_excel_cell(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_editado.xlsx"
     res = surgical_replace_excel_cell(
-        excel_path=str(xlsx_mcp),
-        coordinate="B2",
-        new_value="500",
-        sheet_name="Datos",
-        output_path=str(salida),
+        ruta_excel=str(xlsx_mcp),
+        coordenada="B2",
+        valor_nuevo="500",
+        nombre_hoja="Datos",
+        ruta_salida=str(salida),
     )
     assert "error:" not in res.lower()
     assert "500" in res
@@ -234,13 +234,13 @@ def test_e2e_surgical_replace_excel_cell(xlsx_mcp: Path, tmp_path: Path) -> None
 def test_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_tabla.xlsx"
     res = surgical_inject_excel_table(
-        excel_path=str(xlsx_mcp),
-        start_cell="A5",
-        headers=["Métrica", "Puntaje"],
-        rows=[["Velocidad", 95], ["Precisión", 99]],
-        sheet_name="Datos",
-        table_name="MetricasRendimiento",
-        output_path=str(salida),
+        ruta_excel=str(xlsx_mcp),
+        celda_inicio="A5",
+        encabezados=["Métrica", "Puntaje"],
+        filas=[["Velocidad", 95], ["Precisión", 99]],
+        nombre_hoja="Datos",
+        nombre_tabla="MetricasRendimiento",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res)
     assert "error" not in datos
@@ -256,10 +256,10 @@ def test_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None
 def test_e2e_surgical_search_replace_excel(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_reemplazado.xlsx"
     res = surgical_search_replace_excel(
-        excel_path=str(xlsx_mcp),
-        search_text="Alfa",
-        replace_text="Omega",
-        output_path=str(salida),
+        ruta_excel=str(xlsx_mcp),
+        texto_busqueda="Alfa",
+        texto_reemplazo="Omega",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res)
     assert "error" not in datos
@@ -281,10 +281,10 @@ def test_e2e_surgical_inject_image(docx_mcp: Path, tmp_path: Path) -> None:
 
     salida = tmp_path / "docx_inyectado.docx"
     res = surgical_inject_image(
-        docx_path=str(docx_mcp),
-        xpath_expr="//w:body//w:p[1]",
-        new_image_path=str(img_path),
-        output_path=str(salida),
+        ruta_docx=str(docx_mcp),
+        expresion_xpath="//w:body//w:p[1]",
+        ruta_imagen_nueva=str(img_path),
+        ruta_salida=str(salida),
     )
     assert "error:" not in res.lower()
     assert "success: true" in res.lower() or '"success": true' in res.lower()
@@ -312,6 +312,6 @@ def test_herramientas_espanol_y_alias_obsoletos_registrados(docx_mcp: Path) -> N
         assert desc_legado.startswith("[OBSOLETO]")
 
     # Mismo resultado llamando por nombre nuevo en espanol y por alias legado
-    res_nuevo = inspeccionar_arbol_xml(str(docx_mcp), max_paragraphs=5)
-    res_viejo = inspect_xml_tree(str(docx_mcp), max_paragraphs=5)
+    res_nuevo = inspeccionar_arbol_xml(str(docx_mcp), max_parrafos=5)
+    res_viejo = inspect_xml_tree(str(docx_mcp), max_parrafos=5)
     assert res_nuevo == res_viejo

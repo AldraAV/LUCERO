@@ -3,13 +3,13 @@
   "name": "inspeccionar_imagenes",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
+      "ruta_docx": {
+        "title": "Ruta Docx",
         "type": "string"
       }
     },
     "required": [
-      "docx_path"
+      "ruta_docx"
     ],
     "title": "inspeccionar_imagenesArguments",
     "type": "object"

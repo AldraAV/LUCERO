@@ -3,23 +3,23 @@
   "name": "procesar_lote",
   "parameters": {
     "properties": {
-      "action": {
-        "title": "Action",
+      "accion": {
+        "title": "Accion",
         "type": "string"
       },
-      "extension_filter": {
+      "filtro_extension": {
         "default": "*",
-        "title": "Extension Filter",
+        "title": "Filtro Extension",
         "type": "string"
       },
-      "folder_path": {
-        "title": "Folder Path",
+      "ruta_carpeta": {
+        "title": "Ruta Carpeta",
         "type": "string"
       }
     },
     "required": [
-      "folder_path",
-      "action"
+      "ruta_carpeta",
+      "accion"
     ],
     "title": "procesar_loteArguments",
     "type": "object"

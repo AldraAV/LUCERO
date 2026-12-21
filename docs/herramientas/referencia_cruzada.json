@@ -3,16 +3,16 @@
   "name": "referencia_cruzada",
   "parameters": {
     "properties": {
-      "document_paths": {
+      "rutas_documentos": {
         "items": {
           "type": "string"
         },
-        "title": "Document Paths",
+        "title": "Rutas Documentos",
         "type": "array"
       }
     },
     "required": [
-      "document_paths"
+      "rutas_documentos"
     ],
     "title": "referencia_cruzadaArguments",
     "type": "object"

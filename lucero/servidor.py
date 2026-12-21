@@ -71,25 +71,25 @@ mcp = FastMCP(
 
 @mcp.tool()
 def inspeccionar_arbol_xml(
-    docx_path: Annotated[str, "Ruta absoluta al archivo .docx"],
-    max_paragraphs: Annotated[int, "Maximo de parrafos a devolver (default 100)"] = 100,
-    style_filter: Annotated[str | None, "Filtrar por ID de estilo (ej. 'Heading1')"] = None,
-    offset: Annotated[int, "Indice de parrafo inicial para paginacion (default 0)"] = 0,
-    lightweight: Annotated[bool, "Si es True, omite runs y XPath para ahorrar tokens"] = False,
+    ruta_docx: Annotated[str, "Ruta absoluta al archivo .docx"],
+    max_parrafos: Annotated[int, "Maximo de parrafos a devolver (default 100)"] = 100,
+    filtro_estilo: Annotated[str | None, "Filtrar por ID de estilo (ej. 'Heading1')"] = None,
+    desplazamiento: Annotated[int, "Indice de parrafo inicial para paginacion (default 0)"] = 0,
+    es_ligero: Annotated[bool, "Si es True, omite runs y XPath para ahorrar tokens"] = False,
 ) -> str:
     """Devuelve mapa estructural del .docx (paraId, estilo, texto y opcionalmente runs/XPath)."""
     log.info("[TOOL] inspect_xml_tree: %s (max=%d, offset=%d, filter=%s, light=%s)",
-             docx_path, max_paragraphs, offset, style_filter, lightweight)
+             ruta_docx, max_parrafos, desplazamiento, filtro_estilo, es_ligero)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        data = surgeon.inspect_tree(max_paragraphs=offset + max_paragraphs)
+        surgeon = DocxSurgeon(ruta_docx)
+        data = surgeon.inspect_tree(max_paragraphs=desplazamiento + max_parrafos)
 
-        if style_filter:
-            data = [p for p in data if p.get("style") == style_filter]
+        if filtro_estilo:
+            data = [p for p in data if p.get("style") == filtro_estilo]
 
-        paginado = paginar_lista(data, inicio=offset, limite=max_paragraphs)
+        paginado = paginar_lista(data, inicio=desplazamiento, limite=max_parrafos)
         parrafos_salida = paginado["elementos"]
-        if lightweight:
+        if es_ligero:
             parrafos_salida = [
                 {
                     "index": p.get("index"),
@@ -102,9 +102,9 @@ def inspeccionar_arbol_xml(
 
         styles = surgeon.get_styles_list()
         result = {
-            "file": Path(docx_path).name,
+            "file": Path(ruta_docx).name,
             "total_paragraphs_scanned": paginado["mostrados"],
-            "offset": offset,
+            "offset": desplazamiento,
             "hay_mas": paginado["hay_mas"],
             "siguiente_offset": paginado.get("siguiente_inicio"),
             "styles_used": styles,
@@ -112,7 +112,7 @@ def inspeccionar_arbol_xml(
         }
         return serializar_toon(
             result,
-            nota_paginacion=f"Usa offset={offset + max_paragraphs} o lightweight=True en inspect_xml_tree.",
+            nota_paginacion=f"Usa offset={desplazamiento + max_parrafos} o lightweight=True en inspect_xml_tree.",
         )
 
     except Exception as exc:
@@ -126,35 +126,35 @@ def inspeccionar_arbol_xml(
 
 @mcp.tool()
 def reemplazar_texto(
-    docx_path: Annotated[str, "Ruta al .docx a operar"],
-    target_text: Annotated[str, "Texto exacto a localizar en nodos <w:t>"],
-    replacement_text: Annotated[str, "Texto de reemplazo (preserva formato)"],
-    output_path: Annotated[str | None, "Ruta de salida; None sobrescribe original"] = None,
-    occurrence: Annotated[int, "Aparicion a reemplazar: 1=primera, -1=todas"] = 1,
+    ruta_docx: Annotated[str, "Ruta al .docx a operar"],
+    texto_objetivo: Annotated[str, "Texto exacto a localizar en nodos <w:t>"],
+    texto_reemplazo: Annotated[str, "Texto de reemplazo (preserva formato)"],
+    ruta_salida: Annotated[str | None, "Ruta de salida; None sobrescribe original"] = None,
+    ocurrencia: Annotated[int, "Aparicion a reemplazar: 1=primera, -1=todas"] = 1,
 ) -> str:
     """Reemplaza texto en nodos <w:t> preservando el formato <w:rPr> y hace commit automatico."""
     log.info("[TOOL] surgical_replace: %r -> %r en %s",
-             target_text, replacement_text, docx_path)
+             texto_objetivo, texto_reemplazo, ruta_docx)
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         replace_result = surgeon.surgical_replace(
-            target_text=target_text,
-            replacement_text=replacement_text,
-            occurrence=occurrence,
+            target_text=texto_objetivo,
+            replacement_text=texto_reemplazo,
+            occurrence=ocurrencia,
         )
 
         if replace_result["occurrences_replaced"] == 0:
             return serializar_respuesta_compacta({
                 "success": False,
-                "reason": f"No se encontro '{target_text}' en el documento.",
+                "reason": f"No se encontro '{texto_objetivo}' en el documento.",
                 "detail": replace_result,
             })
 
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         diff_compacto = generar_diff_compacto(
-            target_text,
-            replacement_text,
-            etiqueta=Path(docx_path).name,
+            texto_objetivo,
+            texto_reemplazo,
+            etiqueta=Path(ruta_docx).name,
         )
 
         return serializar_respuesta_compacta({
@@ -175,19 +175,19 @@ def reemplazar_texto(
 
 @mcp.tool()
 def inyectar_estructura_apa(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
-    anchor_text: Annotated[str, "Texto del párrafo de anclaje para la inyección"],
-    template_type: Annotated[str, (
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
+    texto_ancla: Annotated[str, "Texto del párrafo de anclaje para la inyección"],
+    tipo_plantilla: Annotated[str, (
         "Tipo de bloque APA a inyectar. Opciones: "
         "'heading1', 'heading2', 'heading3', 'body_paragraph', "
         "'figure_label', 'figure_note', 'reference'"
     )],
-    content: Annotated[str, "Texto principal del bloque a inyectar"],
-    position: Annotated[str, "'before', 'after' o 'replace'"] = "after",
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    contenido: Annotated[str, "Texto principal del bloque a inyectar"],
+    posicion: Annotated[str, "'before', 'after' o 'replace'"] = "after",
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     # Parámetros opcionales para plantillas específicas
-    figure_number: Annotated[int | None, "Solo para 'figure_label': número de figura"] = None,
-    note_text: Annotated[str | None, "Solo para 'figure_note': texto de la nota"] = None,
+    numero_figura: Annotated[int | None, "Solo para 'figure_label': número de figura"] = None,
+    texto_nota: Annotated[str | None, "Solo para 'figure_note': texto de la nota"] = None,
 ) -> str:
     """
     Inyecta un bloque de estructura APA 7ª (encabezado, párrafo, etiqueta de figura,
@@ -200,52 +200,52 @@ def inyectar_estructura_apa(
     heading1, heading2, heading3, body_paragraph, figure_label, figure_note, reference
     """
     log.info("[TOOL] inject_apa_structure: template=%s, anchor=%r, position=%s",
-             template_type, anchor_text, position)
+             tipo_plantilla, texto_ancla, posicion)
     try:
         from lxml import etree as _etree
 
         # Seleccionar y construir los nodos según el template
         nodes: list[_etree._Element] = []
 
-        match template_type:
+        match tipo_plantilla:
             case "heading1":
-                nodes = [apa_heading1(content)]
+                nodes = [apa_heading1(contenido)]
             case "heading2":
-                nodes = [apa_heading2(content)]
+                nodes = [apa_heading2(contenido)]
             case "heading3":
-                nodes = [apa_heading3(content)]
+                nodes = [apa_heading3(contenido)]
             case "body_paragraph":
-                nodes = [apa_body_paragraph(content)]
+                nodes = [apa_body_paragraph(contenido)]
             case "figure_label":
-                num = figure_number or 1
-                nodes = apa_figure_label(num, content)
+                num = numero_figura or 1
+                nodes = apa_figure_label(num, contenido)
             case "figure_note":
-                note = note_text or content
+                note = texto_nota or contenido
                 nodes = [apa_figure_note(note)]
             case "reference":
-                nodes = [apa_reference_entry(content)]
+                nodes = [apa_reference_entry(contenido)]
             case _:
                 available = list(TEMPLATE_CATALOG.keys())
                 return json.dumps({
-                    "error": f"Template '{template_type}' no existe.",
+                    "error": f"Template '{tipo_plantilla}' no existe.",
                     "available": available,
                 }, ensure_ascii=False)
 
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         inject_result = surgeon.inject_apa_structure(
-            anchor_text=anchor_text,
+            anchor_text=texto_ancla,
             nodes=nodes,
-            position=position,
+            position=posicion,
         )
 
         if not inject_result.get("success"):
             return serializar_respuesta_compacta(inject_result)
 
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
 
         return json.dumps({
             "success":  True,
-            "template": template_type,
+            "template": tipo_plantilla,
             "inject":   inject_result,
             "commit":   commit_result,
         }, ensure_ascii=False, indent=2)
@@ -261,8 +261,8 @@ def inyectar_estructura_apa(
 
 @mcp.tool()
 def confirmar_cambios(
-    docx_path: Annotated[str, "Ruta al .docx con cambios pendientes en memoria"],
-    output_path: Annotated[str | None, "Ruta destino. None = sobreescribir el original"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx con cambios pendientes en memoria"],
+    ruta_salida: Annotated[str | None, "Ruta destino. None = sobreescribir el original"] = None,
 ) -> str:
     """
     Reempaqueta el DOCX asegurando que [Content_Types].xml, todas las
@@ -274,13 +274,13 @@ def confirmar_cambios(
     Úsalo cuando hayas realizado múltiples operaciones quirúrgicas y quieras
     consolidar todo en un único commit al final (flujo batch).
     """
-    log.info("[TOOL] commit_changes: %s → %s", docx_path, output_path or "(in-place)")
+    log.info("[TOOL] commit_changes: %s → %s", ruta_docx, ruta_salida or "(in-place)")
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         # Marcar dirty para forzar el commit aunque no haya cambios en memoria
         # (útil cuando el XML fue modificado externamente)
         surgeon._dirty = True
-        result = surgeon.commit_changes(output_path)
+        result = surgeon.commit_changes(ruta_salida)
         return serializar_respuesta_compacta(result)
     except Exception as exc:
         log.error("[TOOL ERROR] commit_changes: %s", exc, exc_info=True)
@@ -293,21 +293,21 @@ def confirmar_cambios(
 
 @mcp.tool()
 def insertar_parrafo_clonado(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
     texto_ancla: Annotated[str, "Texto del párrafo ancla del cual clonar el formato"],
     segmentos: Annotated[list[str], "Textos de los runs del nuevo párrafo"],
     posicion: Annotated[str, "'antes' o 'despues'"] = "despues",
     aparicion: Annotated[int, "Qué aparición del párrafo ancla usar (1-based)"] = 1,
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
 ) -> str:
     """
     Crea un nuevo párrafo clonando exactamente las propiedades (pPr: viñeta, sangría,
     estilo) del párrafo ancla, asignando a cada segmento el formato (rPr) de los runs
     del ancla. Garantiza que párrafos insertados tengan exactamente la misma estética.
     """
-    log.info("[TOOL] insertar_parrafo_clonado en %s (ancla=%r, pos=%s)", docx_path, texto_ancla, posicion)
+    log.info("[TOOL] insertar_parrafo_clonado en %s (ancla=%r, pos=%s)", ruta_docx, texto_ancla, posicion)
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         inject_res = surgeon.insertar_parrafo_clonado(
             texto_ancla=texto_ancla,
             segmentos=segmentos,
@@ -317,7 +317,7 @@ def insertar_parrafo_clonado(
         if not inject_res.get("success"):
             return serializar_respuesta_compacta(inject_res)
 
-        commit_res = surgeon.commit_changes(output_path)
+        commit_res = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "inject": inject_res,
@@ -334,13 +334,13 @@ def insertar_parrafo_clonado(
 
 @mcp.tool()
 def reemplazar_texto_lote(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
     operaciones: Annotated[list[dict[str, Any]], (
         "Lista de operaciones ordenadas:\n"
         "- {'tipo': 'reemplazar', 'objetivo': str, 'reemplazo': str, 'aparicion': int, 'esperadas': int}\n"
         "- {'tipo': 'insertar', 'ancla': str, 'segmentos': list[str], 'posicion': 'despues'|'antes', 'aparicion': int}"
     )],
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y retorna el plan sin escribir a disco"] = False,
 ) -> str:
     """
@@ -350,9 +350,9 @@ def reemplazar_texto_lote(
     Si todas triunfan y simulacion=False, realiza un único commit con respaldo automático.
     """
     log.info("[TOOL] lote_quirurgico en %s (%d operaciones, simulacion=%s)",
-             docx_path, len(operaciones), simulacion)
+             ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         resultado_lote = surgeon.aplicar_lote(operaciones)
         if not resultado_lote.get("exito"):
             return json.dumps({
@@ -369,7 +369,7 @@ def reemplazar_texto_lote(
                 "detail": resultado_lote,
             }, ensure_ascii=False, indent=2)
 
-        commit_res = surgeon.commit_changes(output_path)
+        commit_res = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -388,14 +388,14 @@ def reemplazar_texto_lote(
 
 @mcp.tool()
 def gestionar_bloques(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
     operaciones: Annotated[list[dict[str, Any]], (
         "Lista de operaciones ordenadas:\n"
         "- {'tipo': 'eliminar', 'desde': str, 'hasta': str}\n"
         "- {'tipo': 'eliminar_vacios', 'desde': str, 'hasta': str}\n"
         "- {'tipo': 'mover', 'desde': str, 'hasta': str, 'ancla': str, 'posicion': 'antes'|'despues'}"
     )],
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y retorna el plan sin escribir a disco"] = False,
 ) -> str:
     """
@@ -404,9 +404,9 @@ def gestionar_bloques(
     Si cualquier operación falla, se cancela todo y NO se toca el archivo.
     """
     log.info("[TOOL] gestionar_bloques en %s (%d operaciones, simulacion=%s)",
-             docx_path, len(operaciones), simulacion)
+             ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         resultado = surgeon.gestionar_bloques(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -416,7 +416,7 @@ def gestionar_bloques(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -434,39 +434,39 @@ def gestionar_bloques(
 
 @mcp.tool()
 def insertar_tabla_apa(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
-    anchor_text: Annotated[str, "Texto del párrafo después del cual se inserta la tabla"],
-    headers: Annotated[list[str], "Encabezados de columna"],
-    rows: Annotated[list[list[str]], "Filas de la tabla (mismo número de columnas que los encabezados)"],
-    position: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
-    caption: Annotated[str | None, "Etiqueta de tabla en negrita (ej. 'Tabla 2. Operacionalización de variables')"] = None,
-    note: Annotated[str | None, "Nota al pie de la tabla en cursiva"] = None,
-    font_size: Annotated[int, "Tamaño de fuente en puntos"] = 9,
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
+    texto_ancla: Annotated[str, "Texto del párrafo después del cual se inserta la tabla"],
+    encabezados: Annotated[list[str], "Encabezados de columna"],
+    filas: Annotated[list[list[str]], "Filas de la tabla (mismo número de columnas que los encabezados)"],
+    posicion: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
+    pie_figura: Annotated[str | None, "Etiqueta de tabla en negrita (ej. 'Tabla 2. Operacionalización de variables')"] = None,
+    nota: Annotated[str | None, "Nota al pie de la tabla en cursiva"] = None,
+    tamano_fuente: Annotated[int, "Tamaño de fuente en puntos"] = 9,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
 ) -> str:
     """
     Inserta una tabla con formato APA 7 (tres líneas horizontales, sin mallas verticales),
     encabezado en negrita y repetible entre páginas.
     """
-    log.info("[TOOL] insertar_tabla_apa en %s (%dx%d)", docx_path, len(rows) + 1, len(headers))
+    log.info("[TOOL] insertar_tabla_apa en %s (%dx%d)", ruta_docx, len(filas) + 1, len(encabezados))
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         resultado = surgeon.insertar_tabla_apa(
-            anchor_text=anchor_text,
-            headers=headers,
-            rows=rows,
-            position=position,
-            caption=caption,
-            note=note,
-            font_size=font_size,
+            anchor_text=texto_ancla,
+            headers=encabezados,
+            rows=filas,
+            position=posicion,
+            caption=pie_figura,
+            note=nota,
+            font_size=tamano_fuente,
         )
         if not resultado.get("success"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
             resultado["simulacion"] = True
             return json.dumps(resultado, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -488,7 +488,7 @@ def insertar_tabla_apa(
 
 @mcp.tool()
 def gestionar_tablas(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
     operaciones: Annotated[list[dict[str, Any]], (
         "Lista de operaciones atómicas. Cada una localiza la tabla con "
         "'indice' (1-based), 'caption' (texto del párrafo anterior) o 'ancla'.\n"
@@ -506,7 +506,7 @@ def gestionar_tablas(
         "- {'tipo':'eliminar_columna','indice':1,'columna':2}\n"
         "- {'tipo':'eliminar_tabla','indice':1}"
     )],
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
 ) -> str:
     """
@@ -515,9 +515,9 @@ def gestionar_tablas(
     son atómicas: si una falla, se revierte todo el lote y no se toca el archivo.
     """
     log.info("[TOOL] gestionar_tablas en %s (%d operaciones, simulacion=%s)",
-             docx_path, len(operaciones), simulacion)
+             ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         resultado = surgeon.gestionar_tablas(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -527,7 +527,7 @@ def gestionar_tablas(
                 "simulacion": simulacion,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -541,15 +541,15 @@ def gestionar_tablas(
 
 @mcp.tool()
 def insertar_bloques(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
-    anchor_text: Annotated[str, "Texto del párrafo de anclaje en el cuerpo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
+    texto_ancla: Annotated[str, "Texto del párrafo de anclaje en el cuerpo"],
     bloques: Annotated[list[dict[str, Any]], (
         "Secuencia de bloques. Cada uno admite: tipo "
         "('titulo1'|'titulo2'|'titulo3'|'parrafo'|'vineta'|'referencia'|'centrado'|'salto'|'vacio'), "
         "texto, negrita, cursiva, alineacion, sangria, colgante, antes, despues, tamano, para_id"
     )],
-    position: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    posicion: Annotated[str, "'after' o 'before' respecto del ancla"] = "after",
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
 ) -> str:
     """
@@ -557,10 +557,10 @@ def insertar_bloques(
     Los títulos usan Heading1/Heading2/Heading3 y el cuerpo Times New Roman 12.
     Soporta **negrita** y *cursiva* dentro del texto.
     """
-    log.info("[TOOL] insertar_bloques en %s (%d bloques)", docx_path, len(bloques))
+    log.info("[TOOL] insertar_bloques en %s (%d bloques)", ruta_docx, len(bloques))
     try:
-        surgeon = DocxSurgeon(docx_path)
-        resultado = surgeon.insertar_bloques(anchor_text, bloques, position)
+        surgeon = DocxSurgeon(ruta_docx)
+        resultado = surgeon.insertar_bloques(texto_ancla, bloques, posicion)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -569,7 +569,7 @@ def insertar_bloques(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -587,12 +587,12 @@ def insertar_bloques(
 
 @mcp.tool()
 def editar_titulos(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
     cambios: Annotated[list[dict[str, Any]], (
         "Lista de cambios: {'buscar': str, 'nuevo': str, 'estilo': 'Heading1'|'Heading2', "
         "'ocurrencia': int, 'alineacion': 'left'|'center'}"
     )],
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
 ) -> str:
     """
@@ -600,9 +600,9 @@ def editar_titulos(
     Solo opera sobre párrafos hijos directos de <w:body>: nunca toca el índice.
     Si un cambio falla, se revierte todo el lote.
     """
-    log.info("[TOOL] editar_titulos en %s (%d cambios)", docx_path, len(cambios))
+    log.info("[TOOL] editar_titulos en %s (%d cambios)", ruta_docx, len(cambios))
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         resultado = surgeon.editar_titulos(cambios)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
@@ -612,7 +612,7 @@ def editar_titulos(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -630,10 +630,10 @@ def editar_titulos(
 
 @mcp.tool()
 def reconstruir_indice(
-    docx_path: Annotated[str, "Ruta al .docx objetivo"],
-    max_level: Annotated[int, "Profundidad máxima de títulos a incluir (1-3)"] = 2,
-    title: Annotated[str, "Título visible del índice (vacío = sin título)"] = "ÍNDICE",
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx objetivo"],
+    nivel_maximo: Annotated[int, "Profundidad máxima de títulos a incluir (1-3)"] = 2,
+    titulo: Annotated[str, "Título visible del índice (vacío = sin título)"] = "ÍNDICE",
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
     simulacion: Annotated[bool, "Si True, ejecuta en memoria y no escribe a disco"] = False,
 ) -> str:
     """
@@ -642,10 +642,10 @@ def reconstruir_indice(
     marcadores internos para los PAGEREF y marca settings.xml para que Word
     actualice los números de página al abrir el documento.
     """
-    log.info("[TOOL] reconstruir_indice en %s (niveles=%d)", docx_path, max_level)
+    log.info("[TOOL] reconstruir_indice en %s (niveles=%d)", ruta_docx, nivel_maximo)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        resultado = surgeon.reconstruir_indice(max_level=max_level, title=title)
+        surgeon = DocxSurgeon(ruta_docx)
+        resultado = surgeon.reconstruir_indice(max_level=nivel_maximo, title=titulo)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -654,7 +654,7 @@ def reconstruir_indice(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -675,7 +675,7 @@ def ensamblar_documento_maestro(
     docx_plantilla: Annotated[str, "Ruta al .docx plantilla maestro (ej. Indice LTHDA)"],
     docx_hoja_presentacion: Annotated[str, "Ruta al .docx con la hoja membretada oficial"],
     docx_contenido_cuerpo: Annotated[str, "Ruta al .docx con el cuerpo desarrollado"],
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir la plantilla)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir la plantilla)"] = None,
     limite_portada_parrafos: Annotated[int, "Máximo de párrafos de portada a extraer"] = 30,
     ancla_indice: Annotated[str, "Texto que identifica el inicio del índice"] = "Índice",
     ancla_cuerpo: Annotated[str, "Texto que identifica el inicio del cuerpo"] = "Resumen",
@@ -704,7 +704,7 @@ def ensamblar_documento_maestro(
         if not res_ensamblado.get("success"):
             return serializar_respuesta_compacta(res_ensamblado)
 
-        commit_res = surgeon.commit_changes(output_path)
+        commit_res = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "ensamblado": res_ensamblado,
@@ -721,17 +721,17 @@ def ensamblar_documento_maestro(
 
 @mcp.tool()
 def exportar_a_markdown(
-    docx_path: Annotated[str, "Ruta al archivo .docx a convertir en Markdown"],
-    output_path: Annotated[str | None, "Ruta de salida para el archivo .md (None = mismo nombre .md)"] = None,
+    ruta_docx: Annotated[str, "Ruta al archivo .docx a convertir en Markdown"],
+    ruta_salida: Annotated[str | None, "Ruta de salida para el archivo .md (None = mismo nombre .md)"] = None,
 ) -> str:
     """
     Convierte un documento .docx a formato Markdown usando el motor MarkItDown,
     preservando encabezados, tablas, listas y enlaces sin modificar ni borrar el DOCX original.
     """
-    log.info("[TOOL] exportar_a_markdown en %s -> %s", docx_path, output_path)
+    log.info("[TOOL] exportar_a_markdown en %s -> %s", ruta_docx, ruta_salida)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        res = surgeon.exportar_a_markdown(output_path)
+        surgeon = DocxSurgeon(ruta_docx)
+        res = surgeon.exportar_a_markdown(ruta_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] exportar_a_markdown: %s", exc, exc_info=True)
@@ -770,8 +770,8 @@ _EXTRA_PARAMS: dict[str, dict] = {
 
 @mcp.tool()
 def ejecutar_xpath(
-    docx_path: Annotated[str, "Ruta al .docx"],
-    xpath_expr: Annotated[str, "Expresión XPath usando prefijos w:, w14:, r:, etc."],
+    ruta_docx: Annotated[str, "Ruta al .docx"],
+    expresion_xpath: Annotated[str, "Expresión XPath usando prefijos w:, w14:, r:, etc."],
 ) -> str:
     """
     Ejecuta una expresión XPath arbitraria sobre el document.xml y devuelve
@@ -785,10 +785,10 @@ def ejecutar_xpath(
     - '//w:pStyle[@w:val="Heading1"]/..'     → párrafos con Heading1
     - '//w:t[contains(text(), "Conclusión")]' → texto que contiene "Conclusión"
     """
-    log.info("[TOOL] run_xpath: %s", xpath_expr)
+    log.info("[TOOL] run_xpath: %s", expresion_xpath)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        nodes = surgeon.find_by_xpath(xpath_expr)
+        surgeon = DocxSurgeon(ruta_docx)
+        nodes = surgeon.find_by_xpath(expresion_xpath)
 
         results = []
         for node in nodes[:50]:   # limitar salida a 50 nodos
@@ -802,7 +802,7 @@ def ejecutar_xpath(
             })
 
         return serializar_toon({
-            "xpath":        xpath_expr,
+            "xpath":        expresion_xpath,
             "total_found":  len(nodes),
             "shown":        len(results),
             "results":      results,
@@ -819,10 +819,10 @@ def ejecutar_xpath(
 
 @mcp.tool()
 def editar_estilo(
-    docx_path: Annotated[str, "Ruta al .docx a operar"],
-    xpath_expr: Annotated[str, "XPath exacto del párrafo (w:p) o run (w:r) a modificar"],
-    properties: Annotated[dict, "JSON con propiedades a aplicar (align, size, font, bold, italic, indent_left, indent_hanging)"],
-    output_path: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx a operar"],
+    expresion_xpath: Annotated[str, "XPath exacto del párrafo (w:p) o run (w:r) a modificar"],
+    propiedades: Annotated[dict, "JSON con propiedades a aplicar (align, size, font, bold, italic, indent_left, indent_hanging)"],
+    ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """
     Inyecta o modifica propiedades de estilo avanzadas (OOXML) directamente en el 
@@ -838,10 +838,10 @@ def editar_estilo(
     - indent_left (int): sangría izquierda en twips (1 cm = ~567 twips)
     - indent_hanging (int): sangría francesa en twips
     """
-    log.info("[TOOL] surgical_style_edit: %s", xpath_expr)
+    log.info("[TOOL] surgical_style_edit: %s", expresion_xpath)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        style_result = surgeon.surgical_style_edit(xpath_expr, properties)
+        surgeon = DocxSurgeon(ruta_docx)
+        style_result = surgeon.surgical_style_edit(expresion_xpath, propiedades)
 
         if not style_result.get("success", False) or style_result.get("nodes_modified", 0) == 0:
             return json.dumps({
@@ -850,7 +850,7 @@ def editar_estilo(
                 "detail": style_result,
             }, ensure_ascii=False, indent=2)
 
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
 
         return json.dumps({
             "success": True,
@@ -865,19 +865,19 @@ def editar_estilo(
 
 @mcp.tool()
 def editar_diseno_seccion(
-    file_path: Annotated[str, "Ruta al .docx"],
-    margins_twips: Annotated[dict[str, int] | None, "Margenes {top, bottom, left, right} en twips"] = None,
-    page_size_twips: Annotated[dict[str, int] | None, "Tamano {w, h} en twips"] = None,
-    enforce_apa_page_number: Annotated[bool, "Inyecta numeracion APA en esquina superior derecha"] = False,
+    ruta_archivo: Annotated[str, "Ruta al .docx"],
+    margenes_twips: Annotated[dict[str, int] | None, "Margenes {top, bottom, left, right} en twips"] = None,
+    tamano_pagina_twips: Annotated[dict[str, int] | None, "Tamano {w, h} en twips"] = None,
+    es_numeracion_apa: Annotated[bool, "Inyecta numeracion APA en esquina superior derecha"] = False,
 ) -> str:
     """Ajusta margenes, tamano de hoja y numeracion APA en secciones (//w:sectPr) y encabezados."""
-    log.info("[TOOL] edit_section_layout: %s", file_path)
+    log.info("[TOOL] edit_section_layout: %s", ruta_archivo)
     try:
-        surgeon = DocxSurgeon(file_path)
+        surgeon = DocxSurgeon(ruta_archivo)
         res = surgeon.edit_section_layout(
-            margins_twips=margins_twips,
-            page_size_twips=page_size_twips,
-            enforce_apa_page_number=enforce_apa_page_number,
+            margins_twips=margenes_twips,
+            page_size_twips=tamano_pagina_twips,
+            enforce_apa_page_number=es_numeracion_apa,
         )
         if res["secciones_modificadas"] > 0 or res["encabezados_modificados"] > 0:
             surgeon.commit_changes()
@@ -892,27 +892,27 @@ def editar_diseno_seccion(
 
 @mcp.tool()
 def normalizar_estilos_lote(
-    file_path: Annotated[str, "Ruta al .docx"],
-    target_xpath: Annotated[str | None, "XPath de nodos w:p o w:r en document.xml"] = None,
-    update_doc_defaults: Annotated[bool, "Actualiza docDefaults y Normal en word/styles.xml"] = False,
-    set_font: Annotated[str | None, "Fuente (ej. 'Times New Roman')"] = None,
-    set_size_half_pts: Annotated[int | None, "Tamano en medios puntos (ej. 24 = 12pt)"] = None,
-    set_align: Annotated[str | None, "Alineacion: left, center, right, both"] = None,
-    set_line_spacing: Annotated[int | None, "Interlineado en 240avos (ej. 480 = doble)"] = None,
-    set_space_after: Annotated[int | None, "Espacio posterior en twips (ej. 0)"] = None,
+    ruta_archivo: Annotated[str, "Ruta al .docx"],
+    xpath_objetivo: Annotated[str | None, "XPath de nodos w:p o w:r en document.xml"] = None,
+    es_actualizar_predeterminados: Annotated[bool, "Actualiza docDefaults y Normal en word/styles.xml"] = False,
+    nombre_fuente: Annotated[str | None, "Fuente (ej. 'Times New Roman')"] = None,
+    tamano_medios_puntos: Annotated[int | None, "Tamano en medios puntos (ej. 24 = 12pt)"] = None,
+    alineacion: Annotated[str | None, "Alineacion: left, center, right, both"] = None,
+    interlineado: Annotated[int | None, "Interlineado en 240avos (ej. 480 = doble)"] = None,
+    espacio_posterior: Annotated[int | None, "Espacio posterior en twips (ej. 0)"] = None,
 ) -> str:
     """Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada."""
-    log.info("[TOOL] batch_normalize_styles: %s", file_path)
+    log.info("[TOOL] batch_normalize_styles: %s", ruta_archivo)
     try:
-        surgeon = DocxSurgeon(file_path)
+        surgeon = DocxSurgeon(ruta_archivo)
         res = surgeon.batch_normalize_styles(
-            target_xpath=target_xpath,
-            update_doc_defaults=update_doc_defaults,
-            set_font=set_font,
-            set_size_half_pts=set_size_half_pts,
-            set_align=set_align,
-            set_line_spacing=set_line_spacing,
-            set_space_after=set_space_after,
+            target_xpath=xpath_objetivo,
+            update_doc_defaults=es_actualizar_predeterminados,
+            set_font=nombre_fuente,
+            set_size_half_pts=tamano_medios_puntos,
+            set_align=alineacion,
+            set_line_spacing=interlineado,
+            set_space_after=espacio_posterior,
         )
         if res["nodos_actualizados"] > 0:
             surgeon.commit_changes()
@@ -928,7 +928,7 @@ def normalizar_estilos_lote(
 
 @mcp.tool()
 def inspeccionar_imagenes(
-    docx_path: Annotated[str, "Ruta al .docx a operar"],
+    ruta_docx: Annotated[str, "Ruta al .docx a operar"],
 ) -> str:
     """
     Escanea el documento y extrae todas las imágenes referenciadas en el XML.
@@ -936,7 +936,7 @@ def inspeccionar_imagenes(
     """
     log.info("[TOOL] inspect_images")
     try:
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         images = surgeon.inspect_images()
         return json.dumps({
             "success": True,
@@ -953,22 +953,22 @@ def inspeccionar_imagenes(
 
 @mcp.tool()
 def reemplazar_imagen(
-    docx_path: Annotated[str, "Ruta al .docx a operar"],
-    r_id: Annotated[str | None, "El Relationship ID (ej. 'rId5') de la imagen a reemplazar. Puede ser None si se usa zip_target"],
-    new_image_path: Annotated[str, "Ruta a la nueva imagen local"],
-    zip_target: Annotated[str | None, "Ruta directa en el ZIP (ej. 'word/media/image3.jpeg') si no se conoce el r_id. Útil para imágenes en headers."] = None,
-    output_path: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx a operar"],
+    id_relacion: Annotated[str | None, "El Relationship ID (ej. 'rId5') de la imagen a reemplazar. Puede ser None si se usa zip_target"],
+    ruta_imagen_nueva: Annotated[str, "Ruta a la nueva imagen local"],
+    destino_zip: Annotated[str | None, "Ruta directa en el ZIP (ej. 'word/media/image3.jpeg') si no se conoce el r_id. Útil para imágenes en headers."] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """Reemplaza físicamente una imagen dentro del paquete DOCX."""
-    log.info("[TOOL] surgical_replace_image: %s / %s con %s", r_id, zip_target, new_image_path)
+    log.info("[TOOL] surgical_replace_image: %s / %s con %s", id_relacion, destino_zip, ruta_imagen_nueva)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        replace_result = surgeon.surgical_replace_image(r_id, new_image_path, zip_target=zip_target)
+        surgeon = DocxSurgeon(ruta_docx)
+        replace_result = surgeon.surgical_replace_image(id_relacion, ruta_imagen_nueva, zip_target=destino_zip)
         
         if not replace_result.get("success", False):
             return serializar_respuesta_compacta(replace_result)
             
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "replace": replace_result,
@@ -984,21 +984,21 @@ def reemplazar_imagen(
 
 @mcp.tool()
 def inyectar_imagen(
-    docx_path: Annotated[str, "Ruta al .docx a operar"],
-    xpath_expr: Annotated[str, "XPath exacto del párrafo (w:p) donde inyectar la imagen"],
-    new_image_path: Annotated[str, "Ruta a la nueva imagen local"],
-    output_path: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx a operar"],
+    expresion_xpath: Annotated[str, "XPath exacto del párrafo (w:p) donde inyectar la imagen"],
+    ruta_imagen_nueva: Annotated[str, "Ruta a la nueva imagen local"],
+    ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """Inyecta una imagen completamente nueva en el párrafo especificado."""
-    log.info("[TOOL] surgical_inject_image: %s en %s", new_image_path, xpath_expr)
+    log.info("[TOOL] surgical_inject_image: %s en %s", ruta_imagen_nueva, expresion_xpath)
     try:
-        surgeon = DocxSurgeon(docx_path)
-        inject_result = surgeon.surgical_inject_image(xpath_expr, new_image_path)
+        surgeon = DocxSurgeon(ruta_docx)
+        inject_result = surgeon.surgical_inject_image(expresion_xpath, ruta_imagen_nueva)
         
         if not inject_result.get("success", False):
             return serializar_respuesta_compacta(inject_result)
             
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "inject": inject_result,
@@ -1015,12 +1015,12 @@ def inyectar_imagen(
 
 @mcp.tool()
 def inyectar_tabla_contenido(
-    docx_path: Annotated[str, "Ruta al .docx donde insertar la tabla de contenido"],
-    anchor_text: Annotated[str, "Texto del párrafo ancla (ej. 'INDICE' o 'Tabla de Contenido')"],
-    heading_range: Annotated[str, "Rango de headings a incluir, formato 'min-max' (ej. '1-3')"] = "1-3",
-    title: Annotated[str, "Título visible sobre la tabla de contenido (vacío = sin título)"] = "",
-    position: Annotated[str, "'before', 'after' o 'replace'"] = "replace",
-    output_path: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
+    ruta_docx: Annotated[str, "Ruta al .docx donde insertar la tabla de contenido"],
+    texto_ancla: Annotated[str, "Texto del párrafo ancla (ej. 'INDICE' o 'Tabla de Contenido')"],
+    rango_encabezados: Annotated[str, "Rango de headings a incluir, formato 'min-max' (ej. '1-3')"] = "1-3",
+    titulo: Annotated[str, "Título visible sobre la tabla de contenido (vacío = sin título)"] = "",
+    posicion: Annotated[str, "'before', 'after' o 'replace'"] = "replace",
+    ruta_salida: Annotated[str | None, "Ruta de salida. Si es None sobreescribe el original"] = None,
 ) -> str:
     """
     Inyecta una Tabla de Contenido (TOC) nativa de Word en el documento.
@@ -1040,13 +1040,13 @@ def inyectar_tabla_contenido(
     - position: 'replace' sustituye el párrafo ancla por la TOC
     """
     log.info("[TOOL] inject_toc: anchor=%r, range=%s, position=%s",
-             anchor_text, heading_range, position)
+             texto_ancla, rango_encabezados, posicion)
     try:
         from copy import deepcopy
 
         from lxml import etree as _etree
 
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         body = surgeon.tree.find(qn("w", "body"))
         if body is None:
             return json.dumps({"error": "No se encontró <w:body>"}, ensure_ascii=False)
@@ -1060,7 +1060,7 @@ def inyectar_tabla_contenido(
             para_text = "".join(
                 (t.text or "") for t in child.iter(qn("w", "t"))
             )
-            if anchor_text in para_text:
+            if texto_ancla in para_text:
                 anchor_para = child
                 anchor_idx = idx
                 break
@@ -1068,14 +1068,14 @@ def inyectar_tabla_contenido(
         if anchor_para is None:
             return json.dumps({
                 "success": False,
-                "error": f"No se encontró párrafo con texto: {anchor_text!r}"
+                "error": f"No se encontró párrafo con texto: {texto_ancla!r}"
             }, ensure_ascii=False, indent=2)
 
         # Construir los nodos de la TOC
         toc_nodes = []
 
         # 1. Título opcional
-        if title:
+        if titulo:
             title_xml = f'''
             <w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
                 <w:pPr>
@@ -1089,7 +1089,7 @@ def inyectar_tabla_contenido(
                         <w:sz w:val="28"/>
                         <w:szCs w:val="28"/>
                     </w:rPr>
-                    <w:t>{title}</w:t>
+                    <w:t>{titulo}</w:t>
                 </w:r>
             </w:p>'''
             toc_nodes.append(_etree.fromstring(title_xml.strip()))
@@ -1109,7 +1109,7 @@ def inyectar_tabla_contenido(
                         <w:fldChar w:fldCharType="begin"/>
                     </w:r>
                     <w:r>
-                        <w:instrText xml:space="preserve"> TOC \\o "{heading_range}" \\h \\z \\u </w:instrText>
+                        <w:instrText xml:space="preserve"> TOC \\o "{rango_encabezados}" \\h \\z \\u </w:instrText>
                     </w:r>
                     <w:r>
                         <w:fldChar w:fldCharType="separate"/>
@@ -1130,14 +1130,14 @@ def inyectar_tabla_contenido(
         toc_nodes.append(_etree.fromstring(sdt_xml.strip()))
 
         # 3. Inyectar en la posición correcta
-        if position == "replace":
+        if posicion == "replace":
             body.remove(anchor_para)
             for offset, node in enumerate(toc_nodes):
                 body.insert(anchor_idx + offset, deepcopy(node))
-        elif position == "after":
+        elif posicion == "after":
             for offset, node in enumerate(toc_nodes):
                 body.insert(anchor_idx + 1 + offset, deepcopy(node))
-        elif position == "before":
+        elif posicion == "before":
             for offset, node in enumerate(toc_nodes):
                 body.insert(anchor_idx + offset, deepcopy(node))
 
@@ -1145,13 +1145,13 @@ def inyectar_tabla_contenido(
         surgeon._dirty = True
 
         # 5. Commit
-        commit_result = surgeon.commit_changes(output_path)
+        commit_result = surgeon.commit_changes(ruta_salida)
 
         return json.dumps({
             "success": True,
-            "toc_heading_range": heading_range,
-            "title": title or "(sin título)",
-            "position": position,
+            "toc_heading_range": rango_encabezados,
+            "title": titulo or "(sin título)",
+            "position": posicion,
             "anchor_index": anchor_idx,
             "commit": commit_result,
             "note": "Al abrir en Word, haga clic derecho sobre la TOC → 'Actualizar campo' para poblar las entradas."
@@ -1170,45 +1170,45 @@ lucero_executor = ToolExecutor()
 
 @mcp.tool()
 async def leer_documento(
-    file_path: Annotated[str, "Ruta al documento (DOCX, PDF, PPTX, TXT)"],
-    extract_type: Annotated[str, "Tipo: full_text, metadata, tables, all"] = "full_text",
-    start_line: Annotated[int | None, "Linea inicial base 1 (opcional)"] = None,
-    end_line: Annotated[int | None, "Linea final inclusiva (opcional)"] = None,
-    search_query: Annotated[str | None, "Texto a buscar con contexto acotado (opcional)"] = None,
-    outline_only: Annotated[bool, "Si es True, devuelve solo indice estructural ligero"] = False,
-    offset: Annotated[int, "Desplazamiento inicial en caracteres para paginacion"] = 0,
-    limit: Annotated[int, "Maximo de caracteres por pagina (default 8000)"] = 8000,
+    ruta_archivo: Annotated[str, "Ruta al documento (DOCX, PDF, PPTX, TXT)"],
+    tipo_extraccion: Annotated[str, "Tipo: full_text, metadata, tables, all"] = "full_text",
+    linea_inicio: Annotated[int | None, "Linea inicial base 1 (opcional)"] = None,
+    linea_fin: Annotated[int | None, "Linea final inclusiva (opcional)"] = None,
+    consulta_busqueda: Annotated[str | None, "Texto a buscar con contexto acotado (opcional)"] = None,
+    solo_esquema: Annotated[bool, "Si es True, devuelve solo indice estructural ligero"] = False,
+    desplazamiento: Annotated[int, "Desplazamiento inicial en caracteres para paginacion"] = 0,
+    limite: Annotated[int, "Maximo de caracteres por pagina (default 8000)"] = 8000,
 ) -> str:
     """Lee un documento completo, por rango de lineas numeradas, por busqueda acotada o solo su indice."""
     res = await lucero_executor.execute(
         "mcp",
         "read_document",
         {
-            "file_path": file_path,
-            "extract_type": extract_type,
-            "start_line": start_line,
-            "end_line": end_line,
-            "search_query": search_query,
-            "outline_only": outline_only,
-            "offset": offset,
-            "limit": limit,
+            "file_path": ruta_archivo,
+            "extract_type": tipo_extraccion,
+            "start_line": linea_inicio,
+            "end_line": linea_fin,
+            "search_query": consulta_busqueda,
+            "outline_only": solo_esquema,
+            "offset": desplazamiento,
+            "limit": limite,
         },
     )
     return serializar_respuesta_compacta(
         res,
-        limite=max(500, limit),
-        nota_paginacion=f"Usa offset={offset + limit} o start_line/end_line en pro_read_document.",
+        limite=max(500, limite),
+        nota_paginacion=f"Usa offset={desplazamiento + limite} o start_line/end_line en pro_read_document.",
     )
 
 
 @mcp.tool()
 def obtener_esquema_documento(
-    file_path: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
-    max_items: Annotated[int, "Maximo de elementos estructurales a devolver"] = 100,
+    ruta_archivo: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
+    max_elementos: Annotated[int, "Maximo de elementos estructurales a devolver"] = 100,
 ) -> str:
     """Devuelve un indice ligero (encabezados, diapositivas, hojas o paginas) con su linea o indice."""
     try:
-        esquema = _navegar_obtener_esquema_documento(file_path, max_elementos=max_items)
+        esquema = _navegar_obtener_esquema_documento(ruta_archivo, max_elementos=max_elementos)
         return serializar_toon(esquema)
     except Exception as exc:
         log.error("[TOOL ERROR] obtener_esquema_documento: %s", exc, exc_info=True)
@@ -1217,18 +1217,18 @@ def obtener_esquema_documento(
 
 @mcp.tool()
 def buscar_en_documento(
-    file_path: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
-    query: Annotated[str, "Texto a buscar dentro del documento"],
-    context_lines: Annotated[int, "Lineas de margen superior e inferior por coincidencia"] = 2,
-    max_matches: Annotated[int, "Maximo de coincidencias a devolver"] = 20,
+    ruta_archivo: Annotated[str, "Ruta absoluta al archivo (DOCX, PPTX, XLSX, PDF, TXT)"],
+    consulta: Annotated[str, "Texto a buscar dentro del documento"],
+    lineas_contexto: Annotated[int, "Lineas de margen superior e inferior por coincidencia"] = 2,
+    max_coincidencias: Annotated[int, "Maximo de coincidencias a devolver"] = 20,
 ) -> str:
     """Busca texto en un documento y devuelve coincidencias numeradas con contexto acotado."""
     try:
         res = _navegar_buscar_en_documento(
-            file_path,
-            consulta=query,
-            lineas_contexto=context_lines,
-            max_coincidencias=max_matches,
+            ruta_archivo,
+            consulta=consulta,
+            lineas_contexto=lineas_contexto,
+            max_coincidencias=max_coincidencias,
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
@@ -1237,47 +1237,47 @@ def buscar_en_documento(
 
 @mcp.tool()
 async def escribir_documento(
-    file_path: Annotated[str, "Path to save document"],
-    content: Annotated[str, "Content to write (Markdown syntax supported for DOCX)"],
-    format: Annotated[str, "Format: docx, md, txt"] = "docx",
-    append: Annotated[bool, "Append to existing file"] = False,
-    encrypt: Annotated[bool, "Encrypt output using AES-256"] = False,
-    password: Annotated[str, "Password for encryption (if encrypt is True)"] = ""
+    ruta_archivo: Annotated[str, "Path to save document"],
+    contenido: Annotated[str, "Content to write (Markdown syntax supported for DOCX)"],
+    formato: Annotated[str, "Format: docx, md, txt"] = "docx",
+    es_anexar: Annotated[bool, "Append to existing file"] = False,
+    es_cifrar: Annotated[bool, "Encrypt output using AES-256"] = False,
+    contrasena: Annotated[str, "Password for encryption (if encrypt is True)"] = ""
 ) -> str:
     """Write or modify documents with full formatting support."""
     params = {
-        "file_path": file_path, 
-        "content": content, 
-        "format": format, 
-        "append": append, 
-        "encrypt": encrypt, 
-        "password": password
+        "file_path": ruta_archivo, 
+        "content": contenido, 
+        "format": formato, 
+        "append": es_anexar, 
+        "encrypt": es_cifrar, 
+        "password": contrasena
     }
     res = await lucero_executor.execute("mcp", "write_document", params)
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
 async def transformar_documento(
-    source_path: Annotated[str, "Path to source document"],
-    target_format: Annotated[str, "Target format: pdf, docx, md"],
-    output_path: Annotated[str | None, "Optional custom output path"] = None
+    ruta_origen: Annotated[str, "Path to source document"],
+    formato_destino: Annotated[str, "Target format: pdf, docx, md"],
+    ruta_salida: Annotated[str | None, "Optional custom output path"] = None
 ) -> str:
     """Convert between document formats (e.g., DOCX to PDF, DOCX to MD) using Microsoft MarkItDown for MD."""
     res = await lucero_executor.execute("mcp", "transform_document", {
-        "source_path": source_path,
-        "target_format": target_format,
-        "output_path": output_path
+        "source_path": ruta_origen,
+        "target_format": formato_destino,
+        "output_path": ruta_salida
     })
     return serializar_respuesta_compacta(res)
 
 @mcp.tool()
 async def cifrar_documento(
-    file_path: Annotated[str, "Path to the file to encrypt"],
-    password: Annotated[str, "Password for AES-256 encryption"],
-    output_path: Annotated[str | None, "Optional custom output path"] = None
+    ruta_archivo: Annotated[str, "Path to the file to encrypt"],
+    contrasena: Annotated[str, "Password for AES-256 encryption"],
+    ruta_salida: Annotated[str | None, "Optional custom output path"] = None
 ) -> str:
     """Encrypt documents with AES-256 and PBKDF2."""
-    res = await lucero_executor.execute("mcp", "encrypt_document", {"file_path": file_path, "password": password, "output_path": output_path})
+    res = await lucero_executor.execute("mcp", "encrypt_document", {"file_path": ruta_archivo, "password": contrasena, "output_path": ruta_salida})
     return serializar_respuesta_compacta(res)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1287,16 +1287,16 @@ async def cifrar_documento(
 @mcp.tool()
 async def comparar_documentos(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas absolutas de los archivos a comparar (PDF, DOCX, TXT, MD)"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas absolutas de los archivos a comparar (PDF, DOCX, TXT, MD)"],
 ) -> str:
     """
     Compara de forma inteligente múltiples documentos de gestión pública para identificar
     puntos en común, contradicciones explícitas y vacíos de información (gaps).
     """
     from .herramientas_elite import comparar_documentos_impl
-    log.info("[TOOL] compare_documents: %d archivos", len(document_paths))
+    log.info("[TOOL] compare_documents: %d archivos", len(rutas_documentos))
     try:
-        res = await comparar_documentos_impl(document_paths, ctx=ctx)
+        res = await comparar_documentos_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] compare_documents: %s", exc, exc_info=True)
@@ -1306,17 +1306,17 @@ async def comparar_documentos(
 @mcp.tool()
 async def extraer_selectivo(
     ctx: Context,
-    document_path: Annotated[str, "Ruta absoluta al archivo a analizar (PDF, DOCX, TXT, MD)"],
-    extract_type: Annotated[str, "Tipo de información a extraer: 'dates', 'tables', 'metadata', 'names' u otra específica"],
+    ruta_documento: Annotated[str, "Ruta absoluta al archivo a analizar (PDF, DOCX, TXT, MD)"],
+    tipo_extraccion: Annotated[str, "Tipo de información a extraer: 'dates', 'tables', 'metadata', 'names' u otra específica"],
 ) -> str:
     """
     Extrae selectivamente del documento la información solicitada sin devolver todo el texto completo.
     Especialmente útil para aislar fechas, tablas o nombres de personas/organizaciones de forma limpia.
     """
     from .herramientas_elite import extraer_selectivo_impl
-    log.info("[TOOL] extract_selective: %s (%s)", document_path, extract_type)
+    log.info("[TOOL] extract_selective: %s (%s)", ruta_documento, tipo_extraccion)
     try:
-        res = await extraer_selectivo_impl(document_path, extract_type, ctx=ctx)
+        res = await extraer_selectivo_impl(ruta_documento, tipo_extraccion, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] extract_selective: %s", exc, exc_info=True)
@@ -1326,16 +1326,16 @@ async def extraer_selectivo(
 @mcp.tool()
 async def detectar_conflictos(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas absolutas a los archivos a analizar de forma cruzada"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas absolutas a los archivos a analizar de forma cruzada"],
 ) -> str:
     """
     Detecta discrepancias, inconsistencias conceptuales o discrepancias de datos (ej. montos discrepantes o
     fechas contradictorias para un mismo suceso) entre múltiples documentos.
     """
     from .herramientas_elite import detectar_conflictos_impl
-    log.info("[TOOL] detect_conflicts: %d archivos", len(document_paths))
+    log.info("[TOOL] detect_conflicts: %d archivos", len(rutas_documentos))
     try:
-        res = await detectar_conflictos_impl(document_paths, ctx=ctx)
+        res = await detectar_conflictos_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] detect_conflicts: %s", exc, exc_info=True)
@@ -1345,16 +1345,16 @@ async def detectar_conflictos(
 @mcp.tool()
 async def generar_resumen(
     ctx: Context,
-    document_path: Annotated[str, "Ruta absoluta al documento a resumir"],
-    summary_type: Annotated[str, "Tipo de resumen: 'executive' (resumen ejecutivo), 'detailed' (analítico) o 'bullets' (viñetas)"] = "executive",
+    ruta_documento: Annotated[str, "Ruta absoluta al documento a resumir"],
+    tipo_resumen: Annotated[str, "Tipo de resumen: 'executive' (resumen ejecutivo), 'detailed' (analítico) o 'bullets' (viñetas)"] = "executive",
 ) -> str:
     """
     Genera un resumen inteligente y adaptado al tipo solicitado en español para un documento largo.
     """
     from .herramientas_elite import generar_resumen_impl
-    log.info("[TOOL] generate_summary: %s (%s)", document_path, summary_type)
+    log.info("[TOOL] generate_summary: %s (%s)", ruta_documento, tipo_resumen)
     try:
-        res = await generar_resumen_impl(document_path, summary_type, ctx=ctx)
+        res = await generar_resumen_impl(ruta_documento, tipo_resumen, ctx=ctx)
         return serializar_respuesta_compacta({"resumen": res})
     except Exception as exc:
         log.error("[TOOL ERROR] generate_summary: %s", exc, exc_info=True)
@@ -1364,16 +1364,16 @@ async def generar_resumen(
 @mcp.tool()
 async def crear_lista_verificacion(
     ctx: Context,
-    document_path: Annotated[str, "Ruta absoluta al documento que contiene los lineamientos o directivas"],
+    ruta_documento: Annotated[str, "Ruta absoluta al documento que contiene los lineamientos o directivas"],
 ) -> str:
     """
     Analiza un documento de directrices, requerimientos o contrato y genera una lista de verificación (checklist)
     de tareas e hitos estructurada en JSON.
     """
     from .herramientas_elite import crear_checklist_impl
-    log.info("[TOOL] create_checklist: %s", document_path)
+    log.info("[TOOL] create_checklist: %s", ruta_documento)
     try:
-        res = await crear_checklist_impl(document_path, ctx=ctx)
+        res = await crear_checklist_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] create_checklist: %s", exc, exc_info=True)
@@ -1383,15 +1383,15 @@ async def crear_lista_verificacion(
 @mcp.tool()
 async def extraer_linea_tiempo(
     ctx: Context,
-    document_path: Annotated[str, "Ruta absoluta al documento"],
+    ruta_documento: Annotated[str, "Ruta absoluta al documento"],
 ) -> str:
     """
     Extrae todos los eventos con fecha de un documento de forma estructurada y los ordena cronológicamente.
     """
     from .herramientas_elite import extraer_cronograma_impl
-    log.info("[TOOL] extract_timeline: %s", document_path)
+    log.info("[TOOL] extract_timeline: %s", ruta_documento)
     try:
-        res = await extraer_cronograma_impl(document_path, ctx=ctx)
+        res = await extraer_cronograma_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] extract_timeline: %s", exc, exc_info=True)
@@ -1401,16 +1401,16 @@ async def extraer_linea_tiempo(
 @mcp.tool()
 async def generar_rubrica(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento de evaluación o guías"],
+    ruta_documento: Annotated[str, "Ruta al documento de evaluación o guías"],
 ) -> str:
     """
     Crea una tabla estructurada de rúbrica de evaluación con criterios, niveles de desempeño
     y ponderaciones basados en el texto provisto.
     """
     from .herramientas_elite import generar_rubrica_impl
-    log.info("[TOOL] generate_rubric: %s", document_path)
+    log.info("[TOOL] generate_rubric: %s", ruta_documento)
     try:
-        res = await generar_rubrica_impl(document_path, ctx=ctx)
+        res = await generar_rubrica_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] generate_rubric: %s", exc, exc_info=True)
@@ -1420,16 +1420,16 @@ async def generar_rubrica(
 @mcp.tool()
 async def fusion_inteligente(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas de documentos a fusionar"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas de documentos a fusionar"],
 ) -> str:
     """
     Fusiona el contenido e información clave de múltiples documentos relacionados eliminando duplicidades
     y redactando un texto maestro consolidado en formato Markdown.
     """
     from .herramientas_elite import fusion_inteligente_impl
-    log.info("[TOOL] smart_merge: %d archivos", len(document_paths))
+    log.info("[TOOL] smart_merge: %d archivos", len(rutas_documentos))
     try:
-        res = await fusion_inteligente_impl(document_paths, ctx=ctx)
+        res = await fusion_inteligente_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta({"merged_content": res})
     except Exception as exc:
         log.error("[TOOL ERROR] smart_merge: %s", exc, exc_info=True)
@@ -1439,16 +1439,16 @@ async def fusion_inteligente(
 @mcp.tool()
 async def validar_estructura(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento a validar"],
+    ruta_documento: Annotated[str, "Ruta al documento a validar"],
 ) -> str:
     """
     Valida la estructura formal del documento, reportando errores estructurales graves,
     advertencias menores y otorgando una calificación general del diseño del contenido de 0 a 100.
     """
     from .herramientas_elite import validar_estructura_impl
-    log.info("[TOOL] validate_structure: %s", document_path)
+    log.info("[TOOL] validate_structure: %s", ruta_documento)
     try:
-        res = await validar_estructura_impl(document_path, ctx=ctx)
+        res = await validar_estructura_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] validate_structure: %s", exc, exc_info=True)
@@ -1458,16 +1458,16 @@ async def validar_estructura(
 @mcp.tool()
 async def puntuar_calidad_ocr(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento digitalizado o con OCR"],
+    ruta_documento: Annotated[str, "Ruta al documento digitalizado o con OCR"],
 ) -> str:
     """
     Evalúa la calidad del texto extraído en busca de artefactos de OCR corruptos,
     caracteres extraños o errores tipográficos sistemáticos del escaneo.
     """
     from .herramientas_elite import calidad_ocr_impl
-    log.info("[TOOL] ocr_quality_score: %s", document_path)
+    log.info("[TOOL] ocr_quality_score: %s", ruta_documento)
     try:
-        res = await calidad_ocr_impl(document_path, ctx=ctx)
+        res = await calidad_ocr_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] ocr_quality_score: %s", exc, exc_info=True)
@@ -1477,16 +1477,16 @@ async def puntuar_calidad_ocr(
 @mcp.tool()
 async def referencia_cruzada(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas de los documentos a mapear"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas de los documentos a mapear"],
 ) -> str:
     """
     Mapea referencias y relaciones implícitas o explícitas entre un conjunto de documentos.
     Identifica de qué forma se mencionan, citan o contradicen.
     """
     from .herramientas_elite import mapa_referencias_impl
-    log.info("[TOOL] cross_reference: %d archivos", len(document_paths))
+    log.info("[TOOL] cross_reference: %d archivos", len(rutas_documentos))
     try:
-        res = await mapa_referencias_impl(document_paths, ctx=ctx)
+        res = await mapa_referencias_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] cross_reference: %s", exc, exc_info=True)
@@ -1496,17 +1496,17 @@ async def referencia_cruzada(
 @mcp.tool()
 async def verificar_completitud(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento a auditar"],
-    expected_sections: Annotated[list[str], "Lista de secciones obligatorias a buscar (ej: ['Antecedentes', 'Presupuesto'])"],
+    ruta_documento: Annotated[str, "Ruta al documento a auditar"],
+    secciones_esperadas: Annotated[list[str], "Lista de secciones obligatorias a buscar (ej: ['Antecedentes', 'Presupuesto'])"],
 ) -> str:
     """
     Analiza si el documento contiene un listado específico de secciones requeridas,
     indicando cuáles faltan y cómo completarlas.
     """
     from .herramientas_elite import verificacion_completitud_impl
-    log.info("[TOOL] completeness_check: %s", document_path)
+    log.info("[TOOL] completeness_check: %s", ruta_documento)
     try:
-        res = await verificacion_completitud_impl(document_path, expected_sections, ctx=ctx)
+        res = await verificacion_completitud_impl(ruta_documento, secciones_esperadas, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] completeness_check: %s", exc, exc_info=True)
@@ -1516,18 +1516,18 @@ async def verificar_completitud(
 @mcp.tool()
 async def procesar_lote(
     ctx: Context,
-    folder_path: Annotated[str, "Ruta absoluta a la carpeta con documentos"],
-    action: Annotated[str, "Operación a realizar: 'resumen', 'cronograma' o 'calidad'"],
-    extension_filter: Annotated[str, "Filtro de extensión (ej. '.pdf', '.docx' o '*')"] = "*",
+    ruta_carpeta: Annotated[str, "Ruta absoluta a la carpeta con documentos"],
+    accion: Annotated[str, "Operación a realizar: 'resumen', 'cronograma' o 'calidad'"],
+    filtro_extension: Annotated[str, "Filtro de extensión (ej. '.pdf', '.docx' o '*')"] = "*",
 ) -> str:
     """
     Procesa por lotes todos los documentos de una carpeta aplicando una acción específica
     y devolviendo un reporte consolidado.
     """
     from .herramientas_elite import procesar_lote_impl
-    log.info("[TOOL] batch_process: %s (%s)", folder_path, action)
+    log.info("[TOOL] batch_process: %s (%s)", ruta_carpeta, accion)
     try:
-        res = await procesar_lote_impl(folder_path, action, extension_filter, ctx=ctx)
+        res = await procesar_lote_impl(ruta_carpeta, accion, filtro_extension, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] batch_process: %s", exc, exc_info=True)
@@ -1537,17 +1537,17 @@ async def procesar_lote(
 @mcp.tool()
 async def seguimiento_versiones(
     ctx: Context,
-    document_path_1: Annotated[str, "Ruta al documento de la versión anterior"],
-    document_path_2: Annotated[str, "Ruta al documento de la versión actual"],
+    ruta_documento_1: Annotated[str, "Ruta al documento de la versión anterior"],
+    ruta_documento_2: Annotated[str, "Ruta al documento de la versión actual"],
 ) -> str:
     """
     Identifica de forma conceptual los cambios, adiciones, eliminaciones o reformulaciones
     entre dos versiones del mismo archivo.
     """
     from .herramientas_elite import seguimiento_versiones_impl
-    log.info("[TOOL] version_tracking: %s vs %s", document_path_1, document_path_2)
+    log.info("[TOOL] version_tracking: %s vs %s", ruta_documento_1, ruta_documento_2)
     try:
-        res = await seguimiento_versiones_impl(document_path_1, document_path_2, ctx=ctx)
+        res = await seguimiento_versiones_impl(ruta_documento_1, ruta_documento_2, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] version_tracking: %s", exc, exc_info=True)
@@ -1557,15 +1557,15 @@ async def seguimiento_versiones(
 @mcp.tool()
 async def crear_indice(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento"],
+    ruta_documento: Annotated[str, "Ruta al documento"],
 ) -> str:
     """
     Genera un índice temático y conceptual estructurado de temas clave discutidos en el documento.
     """
     from .herramientas_elite import crear_indice_impl
-    log.info("[TOOL] create_index: %s", document_path)
+    log.info("[TOOL] create_index: %s", ruta_documento)
     try:
-        res = await crear_indice_impl(document_path, ctx=ctx)
+        res = await crear_indice_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] create_index: %s", exc, exc_info=True)
@@ -1575,16 +1575,16 @@ async def crear_indice(
 @mcp.tool()
 async def extraer_relaciones(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas de documentos"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas de documentos"],
 ) -> str:
     """
     Extrae un grafo relacional de personas, organizaciones, fechas, leyes y conceptos clave
     entrelazados en la documentación.
     """
     from .herramientas_elite import extraer_relaciones_impl
-    log.info("[TOOL] extract_relationships: %d archivos", len(document_paths))
+    log.info("[TOOL] extract_relationships: %d archivos", len(rutas_documentos))
     try:
-        res = await extraer_relaciones_impl(document_paths, ctx=ctx)
+        res = await extraer_relaciones_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] extract_relationships: %s", exc, exc_info=True)
@@ -1594,16 +1594,16 @@ async def extraer_relaciones(
 @mcp.tool()
 async def generar_pares_pregunta_respuesta(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento"],
+    ruta_documento: Annotated[str, "Ruta al documento"],
 ) -> str:
     """
     Genera de forma automática pares estructurados de Preguntas y Respuestas esperadas sobre el
     contenido del documento para facilitar entrenamiento o autoevaluación.
     """
     from .herramientas_elite import generar_preguntas_respuestas_impl
-    log.info("[TOOL] generate_qa_pairs: %s", document_path)
+    log.info("[TOOL] generate_qa_pairs: %s", ruta_documento)
     try:
-        res = await generar_preguntas_respuestas_impl(document_path, ctx=ctx)
+        res = await generar_preguntas_respuestas_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] generate_qa_pairs: %s", exc, exc_info=True)
@@ -1613,16 +1613,16 @@ async def generar_pares_pregunta_respuesta(
 @mcp.tool()
 async def crear_resumen_ejecutivo(
     ctx: Context,
-    document_paths: Annotated[list[str], "Lista de rutas de expedientes o documentos"],
+    rutas_documentos: Annotated[list[str], "Lista de rutas de expedientes o documentos"],
 ) -> str:
     """
     Consolida un informe ejecutivo analítico ultra-condensado de 1 página a partir de múltiples
     documentos o carpetas complejas.
     """
     from .herramientas_elite import briefing_ejecutivo_impl
-    log.info("[TOOL] create_executive_brief: %d archivos", len(document_paths))
+    log.info("[TOOL] create_executive_brief: %d archivos", len(rutas_documentos))
     try:
-        res = await briefing_ejecutivo_impl(document_paths, ctx=ctx)
+        res = await briefing_ejecutivo_impl(rutas_documentos, ctx=ctx)
         return serializar_respuesta_compacta({"briefing": res})
     except Exception as exc:
         log.error("[TOOL ERROR] create_executive_brief: %s", exc, exc_info=True)
@@ -1632,15 +1632,15 @@ async def crear_resumen_ejecutivo(
 @mcp.tool()
 async def generar_acciones(
     ctx: Context,
-    document_path: Annotated[str, "Ruta al documento"],
+    ruta_documento: Annotated[str, "Ruta al documento"],
 ) -> str:
     """
     Extrae tareas accionables detalladas del documento con responsables implícitos y plazos inferidos.
     """
     from .herramientas_elite import generar_items_accion_impl
-    log.info("[TOOL] generate_action_items: %s", document_path)
+    log.info("[TOOL] generate_action_items: %s", ruta_documento)
     try:
-        res = await generar_items_accion_impl(document_path, ctx=ctx)
+        res = await generar_items_accion_impl(ruta_documento, ctx=ctx)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] generate_action_items: %s", exc, exc_info=True)
@@ -1653,27 +1653,27 @@ async def generar_acciones(
 
 @mcp.tool()
 def pptx_inspeccionar_diapositivas(
-    pptx_path: Annotated[str, "Ruta absoluta al archivo .pptx a inspeccionar"],
-    offset: Annotated[int, "Indice de diapositiva inicial (base 0) para paginacion"] = 0,
-    limit: Annotated[int, "Maximo de diapositivas a devolver por llamada"] = 20,
+    ruta_pptx: Annotated[str, "Ruta absoluta al archivo .pptx a inspeccionar"],
+    desplazamiento: Annotated[int, "Indice de diapositiva inicial (base 0) para paginacion"] = 0,
+    limite: Annotated[int, "Maximo de diapositivas a devolver por llamada"] = 20,
 ) -> str:
     """Inspecciona diapositivas de un .pptx devolviendo formas, tablas, notas y coordenadas en cm."""
-    log.info("[TOOL] pptx_inspect_slides: %s (offset=%d, limit=%d)", pptx_path, offset, limit)
+    log.info("[TOOL] pptx_inspect_slides: %s (offset=%d, limit=%d)", ruta_pptx, desplazamiento, limite)
     try:
-        cirujano = PptxSurgeon(pptx_path)
+        cirujano = PptxSurgeon(ruta_pptx)
         diapositivas = cirujano.inspeccionar_diapositivas()
-        paginado = paginar_lista(diapositivas, inicio=offset, limite=limit)
+        paginado = paginar_lista(diapositivas, inicio=desplazamiento, limite=limite)
         resultado = {
-            "archivo": Path(pptx_path).name,
+            "archivo": Path(ruta_pptx).name,
             "total_diapositivas": paginado["total"],
-            "offset": offset,
+            "offset": desplazamiento,
             "hay_mas": paginado["hay_mas"],
             "siguiente_offset": paginado.get("siguiente_inicio"),
             "diapositivas": paginado["elementos"],
         }
         return serializar_toon(
             resultado,
-            nota_paginacion=f"Usa offset={offset + limit} en pptx_inspect_slides para ver mas diapositivas.",
+            nota_paginacion=f"Usa offset={desplazamiento + limite} en pptx_inspect_slides para ver mas diapositivas.",
         )
     except Exception as exc:
         log.error("[TOOL ERROR] pptx_inspect_slides: %s", exc, exc_info=True)
@@ -1682,29 +1682,29 @@ def pptx_inspeccionar_diapositivas(
 
 @mcp.tool()
 def pptx_reemplazar_texto(
-    pptx_path: Annotated[str, "Ruta al archivo .pptx"],
-    search_text: Annotated[str, "Texto exacto a buscar en formas o celdas de tabla"],
-    replace_text: Annotated[str, "Nuevo texto que reemplazara al objetivo"],
-    output_path: Annotated[str | None, "Ruta de salida opcional. Si se omite, sobrescribe el archivo"] = None,
+    ruta_pptx: Annotated[str, "Ruta al archivo .pptx"],
+    texto_busqueda: Annotated[str, "Texto exacto a buscar en formas o celdas de tabla"],
+    texto_reemplazo: Annotated[str, "Nuevo texto que reemplazara al objetivo"],
+    ruta_salida: Annotated[str | None, "Ruta de salida opcional. Si se omite, sobrescribe el archivo"] = None,
 ) -> str:
     """Reemplaza texto en formas o tablas de un .pptx preservando el formato de runs."""
-    log.info("[TOOL] pptx_surgical_replace: %s ('%s' -> '%s')", pptx_path, search_text, replace_text)
+    log.info("[TOOL] pptx_surgical_replace: %s ('%s' -> '%s')", ruta_pptx, texto_busqueda, texto_reemplazo)
     try:
-        cirujano = PptxSurgeon(pptx_path)
+        cirujano = PptxSurgeon(ruta_pptx)
         total = cirujano.reemplazo_quirurgico_texto(
-            texto_buscar=search_text,
-            texto_reemplazo=replace_text,
-            ruta_salida=output_path
+            texto_buscar=texto_busqueda,
+            texto_reemplazo=texto_reemplazo,
+            ruta_salida=ruta_salida
         )
         diff_compacto = generar_diff_compacto(
-            search_text,
-            replace_text,
-            etiqueta=Path(pptx_path).name,
+            texto_busqueda,
+            texto_reemplazo,
+            etiqueta=Path(ruta_pptx).name,
         ) if total > 0 else ""
         return serializar_respuesta_compacta({
             "exito": total > 0,
             "reemplazos_realizados": total,
-            "archivo_salida": output_path or pptx_path,
+            "archivo_salida": ruta_salida or ruta_pptx,
             "diff": diff_compacto,
         })
     except Exception as exc:
@@ -1714,34 +1714,34 @@ def pptx_reemplazar_texto(
 
 @mcp.tool()
 def pptx_inyectar_imagen(
-    pptx_path: Annotated[str, "Ruta al archivo .pptx"],
-    slide_index: Annotated[int, "Indice de la diapositiva (base 1)"],
-    image_path: Annotated[str, "Ruta absoluta de la imagen a insertar"],
-    left_cm: Annotated[float, "Posicion horizontal en centimetros desde el borde izquierdo"],
-    top_cm: Annotated[float, "Posicion vertical en centimetros desde el borde superior"],
-    width_cm: Annotated[float | None, "Ancho en centimetros (opcional)"] = None,
-    height_cm: Annotated[float | None, "Alto en centimetros (opcional)"] = None,
-    output_path: Annotated[str | None, "Ruta de salida opcional"] = None,
+    ruta_pptx: Annotated[str, "Ruta al archivo .pptx"],
+    indice_diapositiva: Annotated[int, "Indice de la diapositiva (base 1)"],
+    ruta_imagen: Annotated[str, "Ruta absoluta de la imagen a insertar"],
+    izquierda_cm: Annotated[float, "Posicion horizontal en centimetros desde el borde izquierdo"],
+    superior_cm: Annotated[float, "Posicion vertical en centimetros desde el borde superior"],
+    ancho_cm: Annotated[float | None, "Ancho en centimetros (opcional)"] = None,
+    alto_cm: Annotated[float | None, "Alto en centimetros (opcional)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida opcional"] = None,
 ) -> str:
     """
     Inyecta una imagen o grafica con coordenadas metricas exactas en una diapositiva especifica.
     """
-    log.info("[TOOL] pptx_inject_image: %s (slide=%d, img=%s)", pptx_path, slide_index, image_path)
+    log.info("[TOOL] pptx_inject_image: %s (slide=%d, img=%s)", ruta_pptx, indice_diapositiva, ruta_imagen)
     try:
-        cirujano = PptxSurgeon(pptx_path)
+        cirujano = PptxSurgeon(ruta_pptx)
         exito = cirujano.inyectar_imagen_diapositiva(
-            indice_diapositiva=slide_index,
-            ruta_imagen=image_path,
-            izquierda_cm=left_cm,
-            arriba_cm=top_cm,
-            ancho_cm=width_cm,
-            alto_cm=height_cm,
-            ruta_salida=output_path
+            indice_diapositiva=indice_diapositiva,
+            ruta_imagen=ruta_imagen,
+            izquierda_cm=izquierda_cm,
+            arriba_cm=superior_cm,
+            ancho_cm=ancho_cm,
+            alto_cm=alto_cm,
+            ruta_salida=ruta_salida
         )
         return json.dumps({
             "exito": exito,
-            "diapositiva": slide_index,
-            "archivo_salida": output_path or pptx_path
+            "diapositiva": indice_diapositiva,
+            "archivo_salida": ruta_salida or ruta_pptx
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
         log.error("[TOOL ERROR] pptx_inject_image: %s", exc, exc_info=True)
@@ -1751,25 +1751,25 @@ def pptx_inyectar_imagen(
 @mcp.tool()
 def pptx_renderizar_latex(
     formula_latex: Annotated[str, "Expresion matematica en sintaxis LaTeX"],
-    output_png: Annotated[str, "Ruta del archivo PNG resultante"],
+    ruta_salida_png: Annotated[str, "Ruta del archivo PNG resultante"],
     dpi: Annotated[int, "Resolucion en puntos por pulgada (default 300)"] = 300,
     color_hex: Annotated[str, "Color hexadecimal de la fuente (default '000000')"] = "000000",
-    background_hex: Annotated[str, "Color hexadecimal de fondo (default 'FFFFFF')"] = "FFFFFF",
-    transparent: Annotated[bool, "Si es True, aplica transparencia alfa al fondo"] = True,
+    fondo_hex: Annotated[str, "Color hexadecimal de fondo (default 'FFFFFF')"] = "FFFFFF",
+    es_transparente: Annotated[bool, "Si es True, aplica transparencia alfa al fondo"] = True,
 ) -> str:
     """
     Renderiza una ecuacion matematica en sintaxis LaTeX a una imagen PNG de alta definicion (300 DPI)
     con fondo transparente mediante la cadena de proveedores de PPT-Master (CodeCogs, QuickLaTeX, MathPad).
     """
-    log.info("[TOOL] pptx_render_latex: %s -> %s", formula_latex, output_png)
+    log.info("[TOOL] pptx_render_latex: %s -> %s", formula_latex, ruta_salida_png)
     try:
         resultado = PptxSurgeon.renderizar_formula_latex(
             formula_latex=formula_latex,
-            ruta_salida_png=output_png,
+            ruta_salida_png=ruta_salida_png,
             dpi=dpi,
             color_hex=color_hex,
-            fondo_hex=background_hex,
-            hacer_transparente=transparent
+            fondo_hex=fondo_hex,
+            hacer_transparente=es_transparente
         )
         return serializar_respuesta_compacta(resultado)
     except Exception as exc:
@@ -1779,29 +1779,29 @@ def pptx_renderizar_latex(
 
 @mcp.tool()
 def pptx_compilar_desde_svg(
-    svg_paths: Annotated[list[str], "Lista de rutas de diapositivas en formato SVG"],
-    output_pptx: Annotated[str, "Ruta de la presentacion .pptx a generar"],
-    canvas_format: Annotated[str, "Formato de lienzo (default 'ppt169')"] = "ppt169",
-    native_shapes: Annotated[bool, "Si es True, genera formas DrawingML editables nativas"] = True,
-    transition: Annotated[str, "Efecto de transicion de diapositiva (default 'fade')"] = "fade",
+    rutas_svg: Annotated[list[str], "Lista de rutas de diapositivas en formato SVG"],
+    ruta_salida_pptx: Annotated[str, "Ruta de la presentacion .pptx a generar"],
+    formato_lienzo: Annotated[str, "Formato de lienzo (default 'ppt169')"] = "ppt169",
+    es_formas_nativas: Annotated[bool, "Si es True, genera formas DrawingML editables nativas"] = True,
+    transicion: Annotated[str, "Efecto de transicion de diapositiva (default 'fade')"] = "fade",
 ) -> str:
     """
     Compila un conjunto de diapositivas disenadas en SVG a una presentacion PowerPoint editable
     utilizando el compilador DrawingML de PPT-Master, garantizando nitidez vectorial a cualquier escala.
     """
-    log.info("[TOOL] pptx_compile_from_svg: %d diapositivas -> %s", len(svg_paths), output_pptx)
+    log.info("[TOOL] pptx_compile_from_svg: %d diapositivas -> %s", len(rutas_svg), ruta_salida_pptx)
     try:
         exito = PptxSurgeon.compilar_desde_svg(
-            archivos_svg=svg_paths,
-            ruta_salida_pptx=output_pptx,
-            formato_lienzo=canvas_format,
-            formas_nativas=native_shapes,
-            transicion=transition
+            archivos_svg=rutas_svg,
+            ruta_salida_pptx=ruta_salida_pptx,
+            formato_lienzo=formato_lienzo,
+            formas_nativas=es_formas_nativas,
+            transicion=transicion
         )
         return json.dumps({
             "exito": exito,
-            "archivo_salida": output_pptx,
-            "total_diapositivas": len(svg_paths)
+            "archivo_salida": ruta_salida_pptx,
+            "total_diapositivas": len(rutas_svg)
         }, ensure_ascii=False, indent=2)
     except Exception as exc:
         log.error("[TOOL ERROR] pptx_compile_from_svg: %s", exc, exc_info=True)
@@ -1810,20 +1810,20 @@ def pptx_compilar_desde_svg(
 
 @mcp.tool()
 def pptx_a_markdown(
-    pptx_path: Annotated[str, "Ruta al archivo .pptx"],
-    output_md: Annotated[str | None, "Ruta opcional para guardar el Markdown"] = None,
+    ruta_pptx: Annotated[str, "Ruta al archivo .pptx"],
+    ruta_salida_md: Annotated[str | None, "Ruta opcional para guardar el Markdown"] = None,
 ) -> str:
     """
     Extrae el contenido completo de una presentacion PPTX a Markdown estructurado,
     incluyendo titulos, texto por diapositiva, tablas y notas del orador.
     """
-    log.info("[TOOL] pptx_to_markdown: %s", pptx_path)
+    log.info("[TOOL] pptx_to_markdown: %s", ruta_pptx)
     try:
-        md = PptxSurgeon.extraer_a_markdown(pptx_path, ruta_salida_md=output_md)
+        md = PptxSurgeon.extraer_a_markdown(ruta_pptx, ruta_salida_md=ruta_salida_md)
         return json.dumps({
             "exito": True,
-            "archivo": pptx_path,
-            "archivo_salida": output_md,
+            "archivo": ruta_pptx,
+            "archivo_salida": ruta_salida_md,
             "longitud_caracteres": len(md),
             "markdown": md
         }, ensure_ascii=False, indent=2)
@@ -1834,16 +1834,16 @@ def pptx_a_markdown(
 
 @mcp.tool()
 def pptx_a_svg(
-    pptx_path: Annotated[str, "Ruta al archivo .pptx"],
-    output_dir: Annotated[str, "Carpeta donde se guardaran los archivos SVG de cada diapositiva"],
+    ruta_pptx: Annotated[str, "Ruta al archivo .pptx"],
+    ruta_directorio_salida: Annotated[str, "Carpeta donde se guardaran los archivos SVG de cada diapositiva"],
 ) -> str:
     """
     Convierte una presentacion PPTX en una coleccion de archivos SVG individuales
     leyendo directamente el arbol OOXML sin requerir PowerPoint instalado.
     """
-    log.info("[TOOL] pptx_to_svg: %s -> %s", pptx_path, output_dir)
+    log.info("[TOOL] pptx_to_svg: %s -> %s", ruta_pptx, ruta_directorio_salida)
     try:
-        res = PptxSurgeon.convertir_a_svg(pptx_path, output_dir)
+        res = PptxSurgeon.convertir_a_svg(ruta_pptx, ruta_directorio_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] pptx_to_svg: %s", exc, exc_info=True)
@@ -1852,15 +1852,15 @@ def pptx_a_svg(
 
 @mcp.tool()
 def inspeccionar_hojas_excel(
-    excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
+    ruta_excel: Annotated[str, "Ruta absoluta al archivo .xlsx"],
 ) -> str:
     """
     Inspecciona la totalidad de hojas de un libro Excel:
     nombre, visibilidad, dimensiones, total de filas y columnas con datos, tablas y celdas combinadas.
     """
-    log.info("[TOOL] inspect_excel_sheets: %s", excel_path)
+    log.info("[TOOL] inspect_excel_sheets: %s", ruta_excel)
     try:
-        res = ExcelSurgeon.inspect_sheets(excel_path)
+        res = ExcelSurgeon.inspect_sheets(ruta_excel)
         return serializar_toon(res)
     except Exception as exc:
         log.error("[TOOL ERROR] inspect_excel_sheets: %s", exc, exc_info=True)
@@ -1869,18 +1869,18 @@ def inspeccionar_hojas_excel(
 
 @mcp.tool()
 def inspeccionar_celdas_excel(
-    excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
-    sheet_name: Annotated[str | None, "Nombre de la hoja a inspeccionar (opcional, por defecto activa)"] = None,
-    cell_range: Annotated[str | None, "Rango de celdas matricial (ej. 'A1:M60', opcional)"] = None,
-    max_rows: Annotated[int, "Numero maximo de filas a retornar"] = 100,
+    ruta_excel: Annotated[str, "Ruta absoluta al archivo .xlsx"],
+    nombre_hoja: Annotated[str | None, "Nombre de la hoja a inspeccionar (opcional, por defecto activa)"] = None,
+    rango_celdas: Annotated[str | None, "Rango de celdas matricial (ej. 'A1:M60', opcional)"] = None,
+    max_filas: Annotated[int, "Numero maximo de filas a retornar"] = 100,
 ) -> str:
     """
     Inspecciona en profundidad un rango de celdas o filas de una hoja de calculo:
     extrae valores, formulas, tipos de datos y metadatos de estilo.
     """
-    log.info("[TOOL] inspect_excel_cells: %s (hoja=%s, rango=%s)", excel_path, sheet_name, cell_range)
+    log.info("[TOOL] inspect_excel_cells: %s (hoja=%s, rango=%s)", ruta_excel, nombre_hoja, rango_celdas)
     try:
-        res = ExcelSurgeon.inspect_cells(excel_path, sheet_name, cell_range, max_rows)
+        res = ExcelSurgeon.inspect_cells(ruta_excel, nombre_hoja, rango_celdas, max_filas)
         return serializar_toon(res)
     except Exception as exc:
         log.error("[TOOL ERROR] inspect_excel_cells: %s", exc, exc_info=True)
@@ -1889,20 +1889,20 @@ def inspeccionar_celdas_excel(
 
 @mcp.tool()
 def reemplazar_celda_excel(
-    excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
-    coordinate: Annotated[str, "Coordenada de la celda a reemplazar (ej. 'C14')"],
-    new_value: Annotated[str, "Nuevo valor a asignar"],
-    sheet_name: Annotated[str | None, "Nombre de la hoja (opcional, por defecto activa)"] = None,
-    is_formula: Annotated[bool, "Si es True, el nuevo valor se trata como formula matematica"] = False,
-    output_path: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
+    ruta_excel: Annotated[str, "Ruta absoluta al archivo .xlsx"],
+    coordenada: Annotated[str, "Coordenada de la celda a reemplazar (ej. 'C14')"],
+    valor_nuevo: Annotated[str, "Nuevo valor a asignar"],
+    nombre_hoja: Annotated[str | None, "Nombre de la hoja (opcional, por defecto activa)"] = None,
+    es_formula: Annotated[bool, "Si es True, el nuevo valor se trata como formula matematica"] = False,
+    ruta_salida: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
 ) -> str:
     """
     Modifica atomicamente una celda en una hoja de Excel garantizando el principio
     de ZERO FORMAT LOSS: preserva intactas la fuente, bordes, rellenos y alineacion original.
     """
-    log.info("[TOOL] surgical_replace_excel_cell: %s en %s -> %s", excel_path, coordinate, new_value)
+    log.info("[TOOL] surgical_replace_excel_cell: %s en %s -> %s", ruta_excel, coordenada, valor_nuevo)
     try:
-        res = ExcelSurgeon.surgical_replace_cell(excel_path, coordinate, new_value, sheet_name, is_formula, output_path)
+        res = ExcelSurgeon.surgical_replace_cell(ruta_excel, coordenada, valor_nuevo, nombre_hoja, es_formula, ruta_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         log.error("[TOOL ERROR] surgical_replace_excel_cell: %s", exc, exc_info=True)
@@ -1911,23 +1911,23 @@ def reemplazar_celda_excel(
 
 @mcp.tool()
 def inyectar_tabla_excel(
-    excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
-    start_cell: Annotated[str, "Coordenada superior izquierda donde iniciara la tabla (ej. 'A1')"],
-    headers: Annotated[list[str], "Lista de encabezados de la tabla"],
-    rows: Annotated[list[list[Any]], "Matriz de datos con las filas a inyectar"],
-    sheet_name: Annotated[str | None, "Nombre de la hoja (opcional, por defecto activa)"] = None,
-    table_name: Annotated[str | None, "Nombre descriptivo de la tabla (opcional)"] = None,
-    apply_aurora_style: Annotated[bool, "Si es True, aplica paleta de estilos sobrios del Aldraverso"] = False,
-    output_path: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
+    ruta_excel: Annotated[str, "Ruta absoluta al archivo .xlsx"],
+    celda_inicio: Annotated[str, "Coordenada superior izquierda donde iniciara la tabla (ej. 'A1')"],
+    encabezados: Annotated[list[str], "Lista de encabezados de la tabla"],
+    filas: Annotated[list[list[Any]], "Matriz de datos con las filas a inyectar"],
+    nombre_hoja: Annotated[str | None, "Nombre de la hoja (opcional, por defecto activa)"] = None,
+    nombre_tabla: Annotated[str | None, "Nombre descriptivo de la tabla (opcional)"] = None,
+    es_estilo_aurora: Annotated[bool, "Si es True, aplica paleta de estilos sobrios del Aldraverso"] = False,
+    ruta_salida: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
 ) -> str:
     """
     Inyecta una tabla o conjunto de datos estructurados en una hoja de calculo,
     con autoajuste inteligente de anchos de columna y preservacion de formulas.
     """
-    log.info("[TOOL] surgical_inject_excel_table: %s en %s (%d filas)", excel_path, start_cell, len(rows))
+    log.info("[TOOL] surgical_inject_excel_table: %s en %s (%d filas)", ruta_excel, celda_inicio, len(filas))
     try:
         res = ExcelSurgeon.surgical_inject_table(
-            excel_path, start_cell, headers, rows, sheet_name, table_name, apply_aurora_style, output_path
+            ruta_excel, celda_inicio, encabezados, filas, nombre_hoja, nombre_tabla, es_estilo_aurora, ruta_salida
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
@@ -1937,21 +1937,21 @@ def inyectar_tabla_excel(
 
 @mcp.tool()
 def buscar_reemplazar_excel(
-    excel_path: Annotated[str, "Ruta absoluta al archivo .xlsx"],
-    search_text: Annotated[str, "Texto o cadena a buscar"],
-    replace_text: Annotated[str, "Texto de reemplazo"],
-    sheet_name: Annotated[str | None, "Nombre de la hoja especifica (None = todas las hojas)"] = None,
-    exact_match: Annotated[bool, "Si es True, la celda debe coincidir exactamente con search_text"] = False,
-    output_path: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
+    ruta_excel: Annotated[str, "Ruta absoluta al archivo .xlsx"],
+    texto_busqueda: Annotated[str, "Texto o cadena a buscar"],
+    texto_reemplazo: Annotated[str, "Texto de reemplazo"],
+    nombre_hoja: Annotated[str | None, "Nombre de la hoja especifica (None = todas las hojas)"] = None,
+    es_coincidencia_exacta: Annotated[bool, "Si es True, la celda debe coincidir exactamente con search_text"] = False,
+    ruta_salida: Annotated[str | None, "Ruta de salida (opcional, por defecto sobrescribe in-place)"] = None,
 ) -> str:
     """
     Busca y reemplaza cadenas de texto en las celdas de una o todas las hojas del libro,
     conservando intactas las formulas, fuentes, colores, bordes y formatos numericos.
     """
-    log.info("[TOOL] surgical_search_replace_excel: %s ('%s' -> '%s')", excel_path, search_text, replace_text)
+    log.info("[TOOL] surgical_search_replace_excel: %s ('%s' -> '%s')", ruta_excel, texto_busqueda, texto_reemplazo)
     try:
         res = ExcelSurgeon.surgical_search_replace(
-            excel_path, search_text, replace_text, sheet_name, exact_match, output_path
+            ruta_excel, texto_busqueda, texto_reemplazo, nombre_hoja, es_coincidencia_exacta, ruta_salida
         )
         return serializar_respuesta_compacta(res)
     except Exception as exc:
@@ -1961,7 +1961,7 @@ def buscar_reemplazar_excel(
 
 @mcp.tool()
 def normalizar_evidencia_academica(
-    docx_path: Annotated[str, "Ruta al archivo .docx a normalizar"],
+    ruta_docx: Annotated[str, "Ruta al archivo .docx a normalizar"],
     materia: Annotated[str, "Nombre de la materia (ej. Programación Web)"],
     evidencia: Annotated[str, "Nombre de la evidencia"],
     alumnos: Annotated[list[str], "Lista de alumnos con número de control"],
@@ -1971,7 +1971,7 @@ def normalizar_evidencia_academica(
     entradas_indice: Annotated[list[list[Any]], "Lista de entradas del índice [[texto, nivel, pagina], ...]"],
     ancla_fin_indice: Annotated[str, "Texto que identifica el inicio del cuerpo tras el índice"] = "Introducción",
     carrera: Annotated[str, "Nombre de la carrera"] = "INGENIERÍA EN TECNOLOGÍAS DE LA INFORMACIÓN Y COMUNICACIONES",
-    output_path: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
+    ruta_salida: Annotated[str | None, "Ruta de salida (None = sobreescribir)"] = None,
 ) -> str:
     """
     Normaliza de forma integral una evidencia académica según estándares TecNM y APA 7:
@@ -1987,7 +1987,7 @@ def normalizar_evidencia_academica(
             estructurar_portada_institucional,
             limpiar_cuerpo_y_titulos_apa,
         )
-        surgeon = DocxSurgeon(docx_path)
+        surgeon = DocxSurgeon(ruta_docx)
         exito_portada = estructurar_portada_institucional(
             surgeon=surgeon,
             materia=materia,
@@ -2005,7 +2005,7 @@ def normalizar_evidencia_academica(
             ancla_fin_indice=ancla_fin_indice,
         )
         res_limpieza = limpiar_cuerpo_y_titulos_apa(surgeon)
-        commit_res = surgeon.commit_changes(output_path)
+        commit_res = surgeon.commit_changes(ruta_salida)
         return json.dumps({
             "success": exito_portada and exito_indice,
             "portada_normalizada": exito_portada,

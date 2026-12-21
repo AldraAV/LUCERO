@@ -3,28 +3,28 @@
   "name": "buscar_en_documento",
   "parameters": {
     "properties": {
-      "context_lines": {
-        "default": 2,
-        "title": "Context Lines",
-        "type": "integer"
-      },
-      "file_path": {
-        "title": "File Path",
+      "consulta": {
+        "title": "Consulta",
         "type": "string"
       },
-      "max_matches": {
-        "default": 20,
-        "title": "Max Matches",
+      "lineas_contexto": {
+        "default": 2,
+        "title": "Lineas Contexto",
         "type": "integer"
       },
-      "query": {
-        "title": "Query",
+      "max_coincidencias": {
+        "default": 20,
+        "title": "Max Coincidencias",
+        "type": "integer"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
         "type": "string"
       }
     },
     "required": [
-      "file_path",
-      "query"
+      "ruta_archivo",
+      "consulta"
     ],
     "title": "buscar_en_documentoArguments",
     "type": "object"

@@ -3,16 +3,16 @@
   "name": "reconstruir_indice",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "max_level": {
+      "nivel_maximo": {
         "default": 2,
-        "title": "Max Level",
+        "title": "Nivel Maximo",
         "type": "integer"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -22,21 +22,21 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
       "simulacion": {
         "default": false,
         "title": "Simulacion",
         "type": "boolean"
       },
-      "title": {
+      "titulo": {
         "default": "ÍNDICE",
-        "title": "Title",
+        "title": "Titulo",
         "type": "string"
       }
     },
     "required": [
-      "docx_path"
+      "ruta_docx"
     ],
     "title": "reconstruir_indiceArguments",
     "type": "object"

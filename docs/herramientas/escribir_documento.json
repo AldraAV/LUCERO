@@ -3,38 +3,38 @@
   "name": "escribir_documento",
   "parameters": {
     "properties": {
-      "append": {
-        "default": false,
-        "title": "Append",
-        "type": "boolean"
-      },
-      "content": {
-        "title": "Content",
+      "contenido": {
+        "title": "Contenido",
         "type": "string"
       },
-      "encrypt": {
-        "default": false,
-        "title": "Encrypt",
-        "type": "boolean"
-      },
-      "file_path": {
-        "title": "File Path",
-        "type": "string"
-      },
-      "format": {
-        "default": "docx",
-        "title": "Format",
-        "type": "string"
-      },
-      "password": {
+      "contrasena": {
         "default": "",
-        "title": "Password",
+        "title": "Contrasena",
+        "type": "string"
+      },
+      "es_anexar": {
+        "default": false,
+        "title": "Es Anexar",
+        "type": "boolean"
+      },
+      "es_cifrar": {
+        "default": false,
+        "title": "Es Cifrar",
+        "type": "boolean"
+      },
+      "formato": {
+        "default": "docx",
+        "title": "Formato",
+        "type": "string"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
         "type": "string"
       }
     },
     "required": [
-      "file_path",
-      "content"
+      "ruta_archivo",
+      "contenido"
     ],
     "title": "escribir_documentoArguments",
     "type": "object"

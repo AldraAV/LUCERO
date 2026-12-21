@@ -3,21 +3,21 @@
   "name": "verificar_completitud",
   "parameters": {
     "properties": {
-      "document_path": {
-        "title": "Document Path",
+      "ruta_documento": {
+        "title": "Ruta Documento",
         "type": "string"
       },
-      "expected_sections": {
+      "secciones_esperadas": {
         "items": {
           "type": "string"
         },
-        "title": "Expected Sections",
+        "title": "Secciones Esperadas",
         "type": "array"
       }
     },
     "required": [
-      "document_path",
-      "expected_sections"
+      "ruta_documento",
+      "secciones_esperadas"
     ],
     "title": "verificar_completitudArguments",
     "type": "object"

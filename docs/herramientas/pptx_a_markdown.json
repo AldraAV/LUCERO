@@ -3,7 +3,11 @@
   "name": "pptx_a_markdown",
   "parameters": {
     "properties": {
-      "output_md": {
+      "ruta_pptx": {
+        "title": "Ruta Pptx",
+        "type": "string"
+      },
+      "ruta_salida_md": {
         "anyOf": [
           {
             "type": "string"
@@ -13,15 +17,11 @@
           }
         ],
         "default": null,
-        "title": "Output Md"
-      },
-      "pptx_path": {
-        "title": "Pptx Path",
-        "type": "string"
+        "title": "Ruta Salida Md"
       }
     },
     "required": [
-      "pptx_path"
+      "ruta_pptx"
     ],
     "title": "pptx_a_markdownArguments",
     "type": "object"

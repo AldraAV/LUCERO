@@ -3,13 +3,13 @@
   "name": "inspeccionar_hojas_excel",
   "parameters": {
     "properties": {
-      "excel_path": {
-        "title": "Excel Path",
+      "ruta_excel": {
+        "title": "Ruta Excel",
         "type": "string"
       }
     },
     "required": [
-      "excel_path"
+      "ruta_excel"
     ],
     "title": "inspeccionar_hojas_excelArguments",
     "type": "object"

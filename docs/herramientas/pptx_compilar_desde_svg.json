@@ -3,36 +3,36 @@
   "name": "pptx_compilar_desde_svg",
   "parameters": {
     "properties": {
-      "canvas_format": {
-        "default": "ppt169",
-        "title": "Canvas Format",
-        "type": "string"
-      },
-      "native_shapes": {
+      "es_formas_nativas": {
         "default": true,
-        "title": "Native Shapes",
+        "title": "Es Formas Nativas",
         "type": "boolean"
       },
-      "output_pptx": {
-        "title": "Output Pptx",
+      "formato_lienzo": {
+        "default": "ppt169",
+        "title": "Formato Lienzo",
         "type": "string"
       },
-      "svg_paths": {
+      "ruta_salida_pptx": {
+        "title": "Ruta Salida Pptx",
+        "type": "string"
+      },
+      "rutas_svg": {
         "items": {
           "type": "string"
         },
-        "title": "Svg Paths",
+        "title": "Rutas Svg",
         "type": "array"
       },
-      "transition": {
+      "transicion": {
         "default": "fade",
-        "title": "Transition",
+        "title": "Transicion",
         "type": "string"
       }
     },
     "required": [
-      "svg_paths",
-      "output_pptx"
+      "rutas_svg",
+      "ruta_salida_pptx"
     ],
     "title": "pptx_compilar_desde_svgArguments",
     "type": "object"

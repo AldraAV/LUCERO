@@ -3,88 +3,88 @@
   "name": "insertar_tabla_apa",
   "parameters": {
     "properties": {
-      "anchor_text": {
-        "title": "Anchor Text",
-        "type": "string"
-      },
-      "caption": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Caption"
-      },
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "font_size": {
-        "default": 9,
-        "title": "Font Size",
-        "type": "integer"
-      },
-      "headers": {
+      "encabezados": {
         "items": {
           "type": "string"
         },
-        "title": "Headers",
+        "title": "Encabezados",
         "type": "array"
       },
-      "note": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Note"
-      },
-      "output_path": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Output Path"
-      },
-      "position": {
-        "default": "after",
-        "title": "Position",
-        "type": "string"
-      },
-      "rows": {
+      "filas": {
         "items": {
           "items": {
             "type": "string"
           },
           "type": "array"
         },
-        "title": "Rows",
+        "title": "Filas",
         "type": "array"
+      },
+      "nota": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Nota"
+      },
+      "pie_figura": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Pie Figura"
+      },
+      "posicion": {
+        "default": "after",
+        "title": "Posicion",
+        "type": "string"
+      },
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Ruta Salida"
       },
       "simulacion": {
         "default": false,
         "title": "Simulacion",
         "type": "boolean"
+      },
+      "tamano_fuente": {
+        "default": 9,
+        "title": "Tamano Fuente",
+        "type": "integer"
+      },
+      "texto_ancla": {
+        "title": "Texto Ancla",
+        "type": "string"
       }
     },
     "required": [
-      "docx_path",
-      "anchor_text",
-      "headers",
-      "rows"
+      "ruta_docx",
+      "texto_ancla",
+      "encabezados",
+      "filas"
     ],
     "title": "insertar_tabla_apaArguments",
     "type": "object"

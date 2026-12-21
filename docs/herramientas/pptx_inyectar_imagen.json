@@ -3,7 +3,7 @@
   "name": "pptx_inyectar_imagen",
   "parameters": {
     "properties": {
-      "height_cm": {
+      "alto_cm": {
         "anyOf": [
           {
             "type": "number"
@@ -13,17 +13,37 @@
           }
         ],
         "default": null,
-        "title": "Height Cm"
+        "title": "Alto Cm"
       },
-      "image_path": {
-        "title": "Image Path",
-        "type": "string"
+      "ancho_cm": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Ancho Cm"
       },
-      "left_cm": {
-        "title": "Left Cm",
+      "indice_diapositiva": {
+        "title": "Indice Diapositiva",
+        "type": "integer"
+      },
+      "izquierda_cm": {
+        "title": "Izquierda Cm",
         "type": "number"
       },
-      "output_path": {
+      "ruta_imagen": {
+        "title": "Ruta Imagen",
+        "type": "string"
+      },
+      "ruta_pptx": {
+        "title": "Ruta Pptx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -33,39 +53,19 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
-      "pptx_path": {
-        "title": "Pptx Path",
-        "type": "string"
-      },
-      "slide_index": {
-        "title": "Slide Index",
-        "type": "integer"
-      },
-      "top_cm": {
-        "title": "Top Cm",
+      "superior_cm": {
+        "title": "Superior Cm",
         "type": "number"
-      },
-      "width_cm": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Width Cm"
       }
     },
     "required": [
-      "pptx_path",
-      "slide_index",
-      "image_path",
-      "left_cm",
-      "top_cm"
+      "ruta_pptx",
+      "indice_diapositiva",
+      "ruta_imagen",
+      "izquierda_cm",
+      "superior_cm"
     ],
     "title": "pptx_inyectar_imagenArguments",
     "type": "object"

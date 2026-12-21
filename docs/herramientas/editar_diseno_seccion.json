@@ -3,16 +3,31 @@
   "name": "editar_diseno_seccion",
   "parameters": {
     "properties": {
-      "enforce_apa_page_number": {
+      "es_numeracion_apa": {
         "default": false,
-        "title": "Enforce Apa Page Number",
+        "title": "Es Numeracion Apa",
         "type": "boolean"
       },
-      "file_path": {
-        "title": "File Path",
+      "margenes_twips": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Margenes Twips"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
         "type": "string"
       },
-      "margins_twips": {
+      "tamano_pagina_twips": {
         "anyOf": [
           {
             "additionalProperties": {
@@ -25,26 +40,11 @@
           }
         ],
         "default": null,
-        "title": "Margins Twips"
-      },
-      "page_size_twips": {
-        "anyOf": [
-          {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Page Size Twips"
+        "title": "Tamano Pagina Twips"
       }
     },
     "required": [
-      "file_path"
+      "ruta_archivo"
     ],
     "title": "editar_diseno_seccionArguments",
     "type": "object"

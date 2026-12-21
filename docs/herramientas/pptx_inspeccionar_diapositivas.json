@@ -3,23 +3,23 @@
   "name": "pptx_inspeccionar_diapositivas",
   "parameters": {
     "properties": {
-      "limit": {
-        "default": 20,
-        "title": "Limit",
-        "type": "integer"
-      },
-      "offset": {
+      "desplazamiento": {
         "default": 0,
-        "title": "Offset",
+        "title": "Desplazamiento",
         "type": "integer"
       },
-      "pptx_path": {
-        "title": "Pptx Path",
+      "limite": {
+        "default": 20,
+        "title": "Limite",
+        "type": "integer"
+      },
+      "ruta_pptx": {
+        "title": "Ruta Pptx",
         "type": "string"
       }
     },
     "required": [
-      "pptx_path"
+      "ruta_pptx"
     ],
     "title": "pptx_inspeccionar_diapositivasArguments",
     "type": "object"

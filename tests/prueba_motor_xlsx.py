@@ -245,7 +245,7 @@ def test_mcp_inspect_excel_sheets(libro_temporal: Path) -> None:
 
 def test_mcp_inspect_excel_cells(libro_temporal: Path) -> None:
     """Valida la herramienta MCP inspect_excel_cells."""
-    res_raw = inspect_excel_cells(str(libro_temporal), sheet_name="Finanzas", cell_range="B2")
+    res_raw = inspect_excel_cells(str(libro_temporal), nombre_hoja="Finanzas", rango_celdas="B2")
     assert "error:" not in res_raw.lower()
     assert "B2" in res_raw
     assert "1500" in res_raw
@@ -255,11 +255,11 @@ def test_mcp_surgical_replace_excel_cell(libro_temporal: Path, tmp_path: Path) -
     """Valida la herramienta MCP surgical_replace_excel_cell."""
     salida = tmp_path / "mcp_replace.xlsx"
     res_raw = surgical_replace_excel_cell(
-        excel_path=str(libro_temporal),
-        coordinate="B2",
-        new_value="8888",
-        sheet_name="Finanzas",
-        output_path=str(salida),
+        ruta_excel=str(libro_temporal),
+        coordenada="B2",
+        valor_nuevo="8888",
+        nombre_hoja="Finanzas",
+        ruta_salida=str(salida),
     )
     assert "error:" not in res_raw.lower()
     assert "8888" in res_raw
@@ -270,13 +270,13 @@ def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -
     """Valida la herramienta MCP surgical_inject_excel_table."""
     salida = tmp_path / "mcp_tabla.xlsx"
     res_raw = surgical_inject_excel_table(
-        excel_path=str(libro_temporal),
-        start_cell="A10",
-        headers=["Codigo", "Descripcion"],
-        rows=[["C1", "Item Uno"], ["C2", "Item Dos"]],
-        sheet_name="Finanzas",
-        table_name="TablaMCP",
-        output_path=str(salida),
+        ruta_excel=str(libro_temporal),
+        celda_inicio="A10",
+        encabezados=["Codigo", "Descripcion"],
+        filas=[["C1", "Item Uno"], ["C2", "Item Dos"]],
+        nombre_hoja="Finanzas",
+        nombre_tabla="TablaMCP",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res_raw)
     assert "error" not in datos
@@ -293,10 +293,10 @@ def test_mcp_surgical_search_replace_excel(libro_temporal: Path, tmp_path: Path)
     """Valida la herramienta MCP surgical_search_replace_excel."""
     salida = tmp_path / "mcp_buscar_reemplazar.xlsx"
     res_raw = surgical_search_replace_excel(
-        excel_path=str(libro_temporal),
-        search_text="Pagado",
-        replace_text="Facturado",
-        output_path=str(salida),
+        ruta_excel=str(libro_temporal),
+        texto_busqueda="Pagado",
+        texto_reemplazo="Facturado",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res_raw)
     assert "error" not in datos

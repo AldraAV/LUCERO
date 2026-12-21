@@ -3,43 +3,31 @@
   "name": "inyectar_tabla_excel",
   "parameters": {
     "properties": {
-      "apply_aurora_style": {
-        "default": false,
-        "title": "Apply Aurora Style",
-        "type": "boolean"
-      },
-      "excel_path": {
-        "title": "Excel Path",
+      "celda_inicio": {
+        "title": "Celda Inicio",
         "type": "string"
       },
-      "headers": {
+      "encabezados": {
         "items": {
           "type": "string"
         },
-        "title": "Headers",
+        "title": "Encabezados",
         "type": "array"
       },
-      "output_path": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Output Path"
+      "es_estilo_aurora": {
+        "default": false,
+        "title": "Es Estilo Aurora",
+        "type": "boolean"
       },
-      "rows": {
+      "filas": {
         "items": {
           "items": {},
           "type": "array"
         },
-        "title": "Rows",
+        "title": "Filas",
         "type": "array"
       },
-      "sheet_name": {
+      "nombre_hoja": {
         "anyOf": [
           {
             "type": "string"
@@ -49,13 +37,25 @@
           }
         ],
         "default": null,
-        "title": "Sheet Name"
+        "title": "Nombre Hoja"
       },
-      "start_cell": {
-        "title": "Start Cell",
+      "nombre_tabla": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Nombre Tabla"
+      },
+      "ruta_excel": {
+        "title": "Ruta Excel",
         "type": "string"
       },
-      "table_name": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -65,14 +65,14 @@
           }
         ],
         "default": null,
-        "title": "Table Name"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "excel_path",
-      "start_cell",
-      "headers",
-      "rows"
+      "ruta_excel",
+      "celda_inicio",
+      "encabezados",
+      "filas"
     ],
     "title": "inyectar_tabla_excelArguments",
     "type": "object"

@@ -3,16 +3,16 @@
   "name": "reemplazar_texto",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "occurrence": {
+      "ocurrencia": {
         "default": 1,
-        "title": "Occurrence",
+        "title": "Ocurrencia",
         "type": "integer"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -22,21 +22,21 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
-      "replacement_text": {
-        "title": "Replacement Text",
+      "texto_objetivo": {
+        "title": "Texto Objetivo",
         "type": "string"
       },
-      "target_text": {
-        "title": "Target Text",
+      "texto_reemplazo": {
+        "title": "Texto Reemplazo",
         "type": "string"
       }
     },
     "required": [
-      "docx_path",
-      "target_text",
-      "replacement_text"
+      "ruta_docx",
+      "texto_objetivo",
+      "texto_reemplazo"
     ],
     "title": "reemplazar_textoArguments",
     "type": "object"

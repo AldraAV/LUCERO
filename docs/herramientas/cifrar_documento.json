@@ -3,11 +3,15 @@
   "name": "cifrar_documento",
   "parameters": {
     "properties": {
-      "file_path": {
-        "title": "File Path",
+      "contrasena": {
+        "title": "Contrasena",
         "type": "string"
       },
-      "output_path": {
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -17,16 +21,12 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
-      },
-      "password": {
-        "title": "Password",
-        "type": "string"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "file_path",
-      "password"
+      "ruta_archivo",
+      "contrasena"
     ],
     "title": "cifrar_documentoArguments",
     "type": "object"

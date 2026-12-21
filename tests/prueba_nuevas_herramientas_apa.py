@@ -104,13 +104,13 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
     salida = tmp_path / "con_tabla.docx"
     res_ins = json.loads(
         insertar_tabla_apa(
-            docx_path=str(docx_academico),
-            anchor_text="Parrafo base de introduccion",
-            headers=["Variable", "Indicador", "Escala"],
-            rows=[["Latencia", "Milisegundos", "Razon"], ["Precision", "Porcentaje", "Intervalo"]],
-            caption="Tabla 1. Operacionalizacion de variables",
-            note="Nota. Elaboracion propia.",
-            output_path=str(salida),
+            ruta_docx=str(docx_academico),
+            texto_ancla="Parrafo base de introduccion",
+            encabezados=["Variable", "Indicador", "Escala"],
+            filas=[["Latencia", "Milisegundos", "Razon"], ["Precision", "Porcentaje", "Intervalo"]],
+            pie_figura="Tabla 1. Operacionalizacion de variables",
+            nota="Nota. Elaboracion propia.",
+            ruta_salida=str(salida),
         )
     )
     assert res_ins["success"] is True
@@ -119,7 +119,7 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
     # Operaciones multiples sobre la tabla recien insertada
     res_ops = json.loads(
         gestionar_tablas(
-            docx_path=str(salida),
+            ruta_docx=str(salida),
             operaciones=[
                 {"tipo": "informacion", "indice": 1},
                 {"tipo": "editar_celda", "indice": 1, "fila": 2, "columna": 2, "texto": "ms promedio"},
@@ -139,7 +139,7 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
 
     res_fallo = json.loads(
         gestionar_tablas(
-            docx_path=str(salida),
+            ruta_docx=str(salida),
             operaciones=[
                 {"tipo": "editar_celda", "indice": 1, "fila": 2, "columna": 1, "texto": "NO_DEBE_GUARDARSE"},
                 {"tipo": "eliminar_fila", "indice": 1, "fila": 999},
@@ -155,13 +155,13 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
 def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Path) -> None:
     res_bloques = json.loads(
         insertar_bloques(
-            docx_path=str(docx_academico),
-            anchor_text="Parrafo base de introduccion",
+            ruta_docx=str(docx_academico),
+            texto_ancla="Parrafo base de introduccion",
             bloques=[
                 {"tipo": "titulo2", "texto": "1.1 Contexto"},
                 {"tipo": "parrafo", "texto": "Texto con **negrita** y *cursiva*."},
             ],
-            position="after",
+            posicion="after",
         )
     )
     assert res_bloques["success"] is True
@@ -169,7 +169,7 @@ def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Pat
     # Eliminar la SEGUNDA ocurrencia de '2.5.3 Duplicado' preservando la primera, y limpiar vacios
     res_gest = json.loads(
         gestionar_bloques(
-            docx_path=str(docx_academico),
+            ruta_docx=str(docx_academico),
             operaciones=[
                 {"tipo": "eliminar", "desde": "2.5.3 Duplicado", "hasta": "2.5.3 Duplicado", "ocurrencia": 2},
                 {"tipo": "eliminar_vacios", "desde": "Introduccion", "hasta": "Conclusiones"},
@@ -187,17 +187,17 @@ def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Pat
 def test_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
     res_toc = json.loads(
         inject_toc(
-            docx_path=str(docx_academico),
-            anchor_text="Introduccion",
-            position="before",
-            title="INDICE",
+            ruta_docx=str(docx_academico),
+            texto_ancla="Introduccion",
+            posicion="before",
+            titulo="INDICE",
         )
     )
     assert res_toc["success"] is True
 
     res_ed = json.loads(
         editar_titulos(
-            docx_path=str(docx_academico),
+            ruta_docx=str(docx_academico),
             cambios=[{"buscar": "Conclusiones", "nuevo": "Conclusiones Finales", "estilo": "Heading1"}],
         )
     )
@@ -205,9 +205,9 @@ def test_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
 
     res_rec = json.loads(
         reconstruir_indice(
-            docx_path=str(docx_academico),
-            max_level=2,
-            title="INDICE GENERAL",
+            ruta_docx=str(docx_academico),
+            nivel_maximo=2,
+            titulo="INDICE GENERAL",
         )
     )
     assert res_rec["success"] is True
@@ -225,7 +225,7 @@ def test_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
 
     res1 = json.loads(
         normalizar_evidencia_academica(
-            docx_path=str(ruta),
+            ruta_docx=str(ruta),
             materia="Ingenieria de Software",
             evidencia="Evidencia de prueba",
             alumnos=["Estudiante Prueba - 241H0001"],
@@ -241,7 +241,7 @@ def test_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
     # Segunda ejecucion: el indice debe seguir siendo idempotente (sin duplicar titulo)
     res2 = json.loads(
         normalizar_evidencia_academica(
-            docx_path=str(ruta),
+            ruta_docx=str(ruta),
             materia="Ingenieria de Software",
             evidencia="Evidencia de prueba",
             alumnos=["Estudiante Prueba - 241H0001"],
@@ -269,7 +269,7 @@ def test_ensamblar_y_exportar_markdown_default_path(tmp_path: Path) -> None:
             docx_plantilla=str(plantilla),
             docx_hoja_presentacion=str(portada),
             docx_contenido_cuerpo=str(cuerpo),
-            output_path=str(salida),
+            ruta_salida=str(salida),
             limite_portada_parrafos=5,
             ancla_indice="Indice viejo",
             ancla_cuerpo="Introduccion",
@@ -280,7 +280,7 @@ def test_ensamblar_y_exportar_markdown_default_path(tmp_path: Path) -> None:
     assert salida.exists()
 
     # exportar_a_markdown con output_path=None debe crear <mismo_nombre>.md
-    res_md = json.loads(exportar_a_markdown(docx_path=str(salida), output_path=None))
+    res_md = json.loads(exportar_a_markdown(ruta_docx=str(salida), ruta_salida=None))
     assert res_md["success"] is True
     assert Path(res_md["output_path"]).exists()
 

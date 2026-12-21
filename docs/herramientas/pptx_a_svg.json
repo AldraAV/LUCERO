@@ -3,18 +3,18 @@
   "name": "pptx_a_svg",
   "parameters": {
     "properties": {
-      "output_dir": {
-        "title": "Output Dir",
+      "ruta_directorio_salida": {
+        "title": "Ruta Directorio Salida",
         "type": "string"
       },
-      "pptx_path": {
-        "title": "Pptx Path",
+      "ruta_pptx": {
+        "title": "Ruta Pptx",
         "type": "string"
       }
     },
     "required": [
-      "pptx_path",
-      "output_dir"
+      "ruta_pptx",
+      "ruta_directorio_salida"
     ],
     "title": "pptx_a_svgArguments",
     "type": "object"

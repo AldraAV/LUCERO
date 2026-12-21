@@ -35,7 +35,7 @@
         "title": "Limite Portada Parrafos",
         "type": "integer"
       },
-      "output_path": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -45,7 +45,7 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       }
     },
     "required": [

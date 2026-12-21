@@ -3,19 +3,11 @@
   "name": "inyectar_estructura_apa",
   "parameters": {
     "properties": {
-      "anchor_text": {
-        "title": "Anchor Text",
+      "contenido": {
+        "title": "Contenido",
         "type": "string"
       },
-      "content": {
-        "title": "Content",
-        "type": "string"
-      },
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "figure_number": {
+      "numero_figura": {
         "anyOf": [
           {
             "type": "integer"
@@ -25,47 +17,55 @@
           }
         ],
         "default": null,
-        "title": "Figure Number"
+        "title": "Numero Figura"
       },
-      "note_text": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Note Text"
-      },
-      "output_path": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Output Path"
-      },
-      "position": {
+      "posicion": {
         "default": "after",
-        "title": "Position",
+        "title": "Posicion",
         "type": "string"
       },
-      "template_type": {
-        "title": "Template Type",
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Ruta Salida"
+      },
+      "texto_ancla": {
+        "title": "Texto Ancla",
+        "type": "string"
+      },
+      "texto_nota": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Texto Nota"
+      },
+      "tipo_plantilla": {
+        "title": "Tipo Plantilla",
         "type": "string"
       }
     },
     "required": [
-      "docx_path",
-      "anchor_text",
-      "template_type",
-      "content"
+      "ruta_docx",
+      "texto_ancla",
+      "tipo_plantilla",
+      "contenido"
     ],
     "title": "inyectar_estructura_apaArguments",
     "type": "object"

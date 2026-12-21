@@ -3,24 +3,32 @@
   "name": "reemplazar_celda_excel",
   "parameters": {
     "properties": {
-      "coordinate": {
-        "title": "Coordinate",
+      "coordenada": {
+        "title": "Coordenada",
         "type": "string"
       },
-      "excel_path": {
-        "title": "Excel Path",
-        "type": "string"
-      },
-      "is_formula": {
+      "es_formula": {
         "default": false,
-        "title": "Is Formula",
+        "title": "Es Formula",
         "type": "boolean"
       },
-      "new_value": {
-        "title": "New Value",
+      "nombre_hoja": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Nombre Hoja"
+      },
+      "ruta_excel": {
+        "title": "Ruta Excel",
         "type": "string"
       },
-      "output_path": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -30,25 +38,17 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
-      "sheet_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Sheet Name"
+      "valor_nuevo": {
+        "title": "Valor Nuevo",
+        "type": "string"
       }
     },
     "required": [
-      "excel_path",
-      "coordinate",
-      "new_value"
+      "ruta_excel",
+      "coordenada",
+      "valor_nuevo"
     ],
     "title": "reemplazar_celda_excelArguments",
     "type": "object"
