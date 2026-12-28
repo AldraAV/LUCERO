@@ -1,5 +1,5 @@
 """
-tests/test_surgeon.py — Suite de pruebas para DocxSurgeon y plantillas APA.
+tests/test_surgeon.py — Suite de pruebas para MotorDocx y plantillas APA.
 Genera documentos .docx sinteticos deterministas en cada ejecucion para ser 100% portable.
 """
 
@@ -14,19 +14,19 @@ from lxml import etree
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from lucero.motor_docx import DocxSurgeon
+from lucero.motor_docx import MotorDocx
 from lucero.plantillas_apa import (
-    apa_body_paragraph,
-    apa_centered_text,
-    apa_figure_label,
-    apa_figure_note,
-    apa_header_page_number,
-    apa_heading1,
-    apa_heading4,
-    apa_heading5,
-    apa_in_text_citation,
-    apa_page_break,
-    apa_reference_entry,
+    apa_cita_en_texto,
+    apa_encabezado1,
+    apa_encabezado4,
+    apa_encabezado5,
+    apa_entrada_referencia,
+    apa_etiqueta_figura,
+    apa_nota_figura,
+    apa_numero_pagina_encabezado,
+    apa_parrafo_cuerpo,
+    apa_salto_pagina,
+    apa_texto_centrado,
 )
 from lucero.utilidades import qn
 
@@ -85,61 +85,61 @@ def tmp_docx(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def surgeon(tmp_docx: Path) -> DocxSurgeon:
-    return DocxSurgeon(tmp_docx)
+def motor(tmp_docx: Path) -> MotorDocx:
+    return MotorDocx(tmp_docx)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TESTS: DocxSurgeon — Inspección
+# TESTS: MotorDocx — Inspección
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestInspection:
-    def test_tree_loads(self, surgeon: DocxSurgeon):
+class PruebaInspection:
+    def prueba_tree_loads(self, motor: MotorDocx):
         """El árbol XML debe cargarse sin errores."""
-        tree = surgeon.tree
+        tree = motor.tree
         assert tree is not None
         assert tree.tag is not None
 
-    def test_inspect_tree_returns_list(self, surgeon: DocxSurgeon):
+    def prueba_inspect_tree_returns_list(self, motor: MotorDocx):
         """inspect_tree debe retornar una lista de dicts."""
-        result = surgeon.inspect_tree(max_paragraphs=10)
+        result = motor.inspeccionar_arbol(max_paragraphs=10)
         assert isinstance(result, list)
         assert len(result) <= 10
 
-    def test_inspect_tree_structure(self, surgeon: DocxSurgeon):
+    def prueba_inspect_tree_structure(self, motor: MotorDocx):
         """Cada entrada debe tener las claves requeridas."""
-        result = surgeon.inspect_tree(max_paragraphs=5)
+        result = motor.inspeccionar_arbol(max_paragraphs=5)
         required_keys = {"para_index", "style", "text", "runs", "xpath"}
         for entry in result:
             assert required_keys.issubset(entry.keys()), \
                 f"Faltan claves en entrada: {set(entry.keys())}"
 
-    def test_runs_have_format(self, surgeon: DocxSurgeon):
+    def prueba_runs_have_format(self, motor: MotorDocx):
         """Los runs deben incluir información de formato."""
-        result = surgeon.inspect_tree(max_paragraphs=20)
+        result = motor.inspeccionar_arbol(max_paragraphs=20)
         for para in result:
             for run in para["runs"]:
                 assert "format" in run
                 assert "bold" in run["format"]
                 assert "italic" in run["format"]
 
-    def test_get_styles_list(self, surgeon: DocxSurgeon):
+    def prueba_get_styles_list(self, motor: MotorDocx):
         """get_styles_list debe retornar una lista de strings no vacía."""
-        styles = surgeon.get_styles_list()
+        styles = motor.obtener_lista_estilos()
         assert isinstance(styles, list)
         assert len(styles) > 0
         assert all(isinstance(s, str) for s in styles)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TESTS: DocxSurgeon — Reemplazo quirúrgico
+# TESTS: MotorDocx — Reemplazo quirúrgico
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestSurgicalReplace:
-    def test_replace_simple(self, surgeon: DocxSurgeon, tmp_docx: Path):
+class PruebaSurgicalReplace:
+    def prueba_replace_simple(self, motor: MotorDocx, tmp_docx: Path):
         """Debe encontrar y reemplazar texto existente."""
         # Primero obtener un texto real del documento
-        paragraphs = surgeon.inspect_tree(max_paragraphs=50)
+        paragraphs = motor.inspeccionar_arbol(max_paragraphs=50)
         # Buscar un párrafo con texto
         target = None
         for para in paragraphs:
@@ -150,12 +150,12 @@ class TestSurgicalReplace:
         if not target:
             pytest.skip("No se encontró texto suficiente en el documento")
 
-        result = surgeon.surgical_replace(target, target + " [EDITADO]")
+        result = motor.reemplazar_quirurgico(target, target + " [EDITADO]")
         assert result["occurrences_replaced"] >= 1
 
-    def test_replace_preserves_format(self, surgeon: DocxSurgeon):
+    def prueba_replace_preserves_format(self, motor: MotorDocx):
         """El reemplazo no debe alterar los tags <w:rPr>."""
-        paragraphs = surgeon.inspect_tree(max_paragraphs=30)
+        paragraphs = motor.inspeccionar_arbol(max_paragraphs=30)
         # Buscar run en negrita
         bold_run = None
         for para in paragraphs:
@@ -170,10 +170,10 @@ class TestSurgicalReplace:
             pytest.skip("No se encontró run en negrita")
 
         target = bold_run["text"][:10]
-        surgeon.surgical_replace(target, target)
+        motor.reemplazar_quirurgico(target, target)
 
         # Verificar que el run sigue en negrita
-        para_nodes = surgeon.tree.findall(f".//{qn('w', 'p')}")
+        para_nodes = motor.tree.findall(f".//{qn('w', 'p')}")
         found_bold = False
         for para in para_nodes:
             for run in para.findall(qn("w", "r")):
@@ -183,37 +183,37 @@ class TestSurgicalReplace:
                     break
         assert found_bold, "Se perdió el formato negrita tras el reemplazo"
 
-    def test_replace_not_found(self, surgeon: DocxSurgeon):
+    def prueba_replace_not_found(self, motor: MotorDocx):
         """Si el texto no existe, should report 0 replacements."""
-        result = surgeon.surgical_replace(
+        result = motor.reemplazar_quirurgico(
             "TEXTO_QUE_NO_EXISTE_JAMAS_12345",
             "reemplazo"
         )
         assert result["occurrences_replaced"] == 0
 
-    def test_no_dirty_if_no_change(self, surgeon: DocxSurgeon):
+    def prueba_no_dirty_if_no_change(self, motor: MotorDocx):
         """Si no hubo reemplazo, dirty debe ser False."""
-        surgeon.surgical_replace("IMPOSIBLE_ENCONTRAR_XYZ", "nada")
-        assert not surgeon._dirty
+        motor.reemplazar_quirurgico("IMPOSIBLE_ENCONTRAR_XYZ", "nada")
+        assert not motor._dirty
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TESTS: DocxSurgeon — Commit
+# TESTS: MotorDocx — Commit
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestCommit:
-    def test_commit_creates_valid_zip(self, surgeon: DocxSurgeon, tmp_path: Path):
+class PruebaCommit:
+    def prueba_commit_creates_valid_zip(self, motor: MotorDocx, tmp_path: Path):
         """El DOCX resultante debe ser un ZIP válido con document.xml."""
         import zipfile
         output = tmp_path / "output.docx"
         # Forzar un cambio mínimo
-        paragraphs = surgeon.inspect_tree(max_paragraphs=10)
+        paragraphs = motor.inspeccionar_arbol(max_paragraphs=10)
         if paragraphs and paragraphs[0]["text"]:
             t = paragraphs[0]["text"][:5]
-            surgeon.surgical_replace(t, t)
+            motor.reemplazar_quirurgico(t, t)
 
-        surgeon._dirty = True
-        result = surgeon.commit_changes(output)
+        motor._dirty = True
+        result = motor.commit_changes(output)
         assert result["committed"] is True
         assert output.exists()
 
@@ -222,9 +222,9 @@ class TestCommit:
             assert "word/document.xml" in names
             assert "[Content_Types].xml" in names
 
-    def test_commit_no_dirty_skips(self, surgeon: DocxSurgeon, tmp_path: Path):
+    def prueba_commit_no_dirty_skips(self, motor: MotorDocx, tmp_path: Path):
         """commit sin cambios debe retornar committed=False."""
-        result = surgeon.commit_changes(tmp_path / "no_change.docx")
+        result = motor.commit_changes(tmp_path / "no_change.docx")
         assert result["committed"] is False
 
 
@@ -232,14 +232,14 @@ class TestCommit:
 # TESTS: Plantillas APA
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestApaTemplates:
-    def test_heading1_is_element(self):
-        el = apa_heading1("Introducción")
+class PruebaApaTemplates:
+    def prueba_heading1_is_element(self):
+        el = apa_encabezado1("Introducción")
         assert isinstance(el, etree._Element)
         assert el.tag.endswith("}p")
 
-    def test_heading1_has_bold_run(self):
-        el = apa_heading1("Introducción")
+    def prueba_heading1_has_bold_run(self):
+        el = apa_encabezado1("Introducción")
         runs = el.findall(f".//{qn('w', 'r')}")
         has_bold = any(
             r.find(qn("w", "rPr")) is not None and
@@ -248,28 +248,28 @@ class TestApaTemplates:
         )
         assert has_bold, "El heading1 debe tener run en negrita"
 
-    def test_heading1_centered(self):
-        el = apa_heading1("Título")
+    def prueba_heading1_centered(self):
+        el = apa_encabezado1("Título")
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         jc = ppr.find(qn("w", "jc"))
         assert jc is not None
         assert jc.get(qn("w", "val")) == "center"
 
-    def test_figure_label_returns_two_elements(self):
-        result = apa_figure_label(3, "Vista de la tabla usuarios")
+    def prueba_figure_label_returns_two_elements(self):
+        result = apa_etiqueta_figura(3, "Vista de la tabla usuarios")
         assert len(result) == 2
 
-    def test_figure_label_text_correct(self):
-        result = apa_figure_label(5, "Mi título")
+    def prueba_figure_label_text_correct(self):
+        result = apa_etiqueta_figura(5, "Mi título")
         # Primer elemento debe contener "Figura 5"
         texts = [
             t.text for t in result[0].iter(qn("w", "t"))
         ]
         assert any("Figura 5" in (t or "") for t in texts)
 
-    def test_figure_note_has_italic_nota(self):
-        el = apa_figure_note("Esta es la nota.")
+    def prueba_figure_note_has_italic_nota(self):
+        el = apa_nota_figura("Esta es la nota.")
         runs = el.findall(f".//{qn('w', 'r')}")
         italic_run = None
         for r in runs:
@@ -281,22 +281,22 @@ class TestApaTemplates:
                     break
         assert italic_run is not None, "La nota debe tener 'Nota.' en cursiva"
 
-    def test_reference_has_hanging_indent(self):
-        el = apa_reference_entry("García, J. (2022). Título del libro. Editorial.")
+    def prueba_reference_has_hanging_indent(self):
+        el = apa_entrada_referencia("García, J. (2022). Título del libro. Editorial.")
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         ind = ppr.find(qn("w", "ind"))
         assert ind is not None
         assert ind.get(qn("w", "hanging")) is not None
 
-    def test_in_text_citation_format(self):
-        result = apa_in_text_citation("García", 2022)
+    def prueba_in_text_citation_format(self):
+        result = apa_cita_en_texto("García", 2022)
         assert result == "(García, 2022)"
-        with_page = apa_in_text_citation("García", 2022, "45")
+        with_page = apa_cita_en_texto("García", 2022, "45")
         assert with_page == "(García, 2022, p. 45)"
 
-    def test_body_paragraph_double_spacing(self):
-        el = apa_body_paragraph("Texto de prueba.")
+    def prueba_body_paragraph_double_spacing(self):
+        el = apa_parrafo_cuerpo("Texto de prueba.")
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         spacing = ppr.find(qn("w", "spacing"))
@@ -308,15 +308,15 @@ class TestApaTemplates:
 # TESTS: XPath
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestXPath:
-    def test_find_by_xpath_body(self, surgeon: DocxSurgeon):
+class PruebaXPath:
+    def prueba_find_by_xpath_body(self, motor: MotorDocx):
         """XPath básico debe encontrar el body."""
-        results = surgeon.find_by_xpath("//w:body")
+        results = motor.buscar_por_xpath("//w:body")
         assert len(results) == 1
 
-    def test_find_paragraphs(self, surgeon: DocxSurgeon):
+    def prueba_find_paragraphs(self, motor: MotorDocx):
         """Debe encontrar al menos un párrafo."""
-        results = surgeon.find_by_xpath("//w:p")
+        results = motor.buscar_por_xpath("//w:p")
         assert len(results) > 0
 
 
@@ -324,19 +324,19 @@ class TestXPath:
 # TESTS: Motor de desplazamientos, clonación y lotes atómicos (Zero format loss)
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestMotorDesplazamientosYClonado:
-    def test_reemplazo_no_destruye_negrita_etiqueta(self, surgeon: DocxSurgeon):
+class PruebaMotorDesplazamientosYClonado:
+    def prueba_reemplazo_no_destruye_negrita_etiqueta(self, motor: MotorDocx):
         """
         Al reemplazar texto normal en 'Etiqueta en negrita: Texto normal...',
         la etiqueta debe mantenerse en negrita y el nuevo texto NO debe volverse negrita.
         """
-        resultado = surgeon.surgical_replace(
-            target_text="Texto normal con datos viejos.",
-            replacement_text="Texto normal con datos NUEVOS actualizados.",
+        resultado = motor.reemplazar_quirurgico(
+            texto_objetivo="Texto normal con datos viejos.",
+            texto_reemplazo="Texto normal con datos NUEVOS actualizados.",
         )
         assert resultado["occurrences_replaced"] == 1
 
-        body = surgeon.tree.find(qn("w", "body"))
+        body = motor.tree.find(qn("w", "body"))
         p = body.findall(f".//{qn('w', 'p')}")[0]
         runs = p.findall(qn("w", "r"))
 
@@ -351,31 +351,31 @@ class TestMotorDesplazamientosYClonado:
         assert b1 is None
         assert "datos NUEVOS" in (runs[1].find(qn("w", "t")).text or "")
 
-    def test_occurrence_exacta(self, surgeon: DocxSurgeon):
-        """occurrence=2 debe reemplazar ÚNICAMENTE la segunda aparición."""
-        res = surgeon.surgical_replace(
-            target_text="Repetido",
-            replacement_text="UNICO",
-            occurrence=2,
+    def prueba_occurrence_exacta(self, motor: MotorDocx):
+        """ocurrencia=2 debe reemplazar ÚNICAMENTE la segunda aparición."""
+        res = motor.reemplazar_quirurgico(
+            texto_objetivo="Repetido",
+            texto_reemplazo="UNICO",
+            ocurrencia=2,
         )
         assert res["occurrences_found"] == 2
         assert res["occurrences_replaced"] == 1
         # El texto del párrafo debe ser "Repetido aqui y UNICO alla."
-        body = surgeon.tree.find(qn("w", "body"))
+        body = motor.tree.find(qn("w", "body"))
         p1 = body.findall(f".//{qn('w', 'p')}")[1]
-        texto = surgeon.texto_parrafo(p1)
+        texto = motor.texto_parrafo(p1)
         assert texto == "Repetido aqui y UNICO alla."
 
-    def test_insertar_parrafo_clonado(self, surgeon: DocxSurgeon):
+    def prueba_insertar_parrafo_clonado(self, motor: MotorDocx):
         """insertar_parrafo_clonado clona pPr y hereda formato de runs."""
-        res = surgeon.insertar_parrafo_clonado(
+        res = motor.insertar_parrafo_clonado(
             texto_ancla="Etiqueta en negrita:",
             segmentos=["Nueva viñeta:", " contenido clonado."],
             posicion="despues",
         )
         assert res["success"] is True
 
-        body = surgeon.tree.find(qn("w", "body"))
+        body = motor.tree.find(qn("w", "body"))
         parrafos = body.findall(f".//{qn('w', 'p')}")
         assert len(parrafos) >= 4
         nuevo_p = parrafos[1]
@@ -397,30 +397,30 @@ class TestMotorDesplazamientosYClonado:
         b1 = rpr1.find(qn("w", "b")) if rpr1 is not None else None
         assert b1 is None
 
-    def test_aplicar_lote_atomico_fallo_no_escribe(self, surgeon: DocxSurgeon):
+    def prueba_aplicar_lote_atomico_fallo_no_escribe(self, motor: MotorDocx):
         """Si una operación falla, aplicar_lote descarta todo y dirty es False."""
         operaciones = [
             {"tipo": "reemplazar", "objetivo": "Etiqueta en negrita:", "reemplazo": "Cambio preliminar"},
             {"tipo": "reemplazar", "objetivo": "TEXTO_QUE_JAMAS_EXISTE", "reemplazo": "Falla"},
         ]
-        res = surgeon.aplicar_lote(operaciones)
+        res = motor.aplicar_lote(operaciones)
         assert res["exito"] is False
         assert res["fallo_en"] == 2
-        assert surgeon._dirty is False
+        assert motor._dirty is False
         # El documento original debe estar intacto
-        body = surgeon.tree.find(qn("w", "body"))
+        body = motor.tree.find(qn("w", "body"))
         p0 = body.findall(f".//{qn('w', 'p')}")[0]
-        assert "Etiqueta en negrita:" in surgeon.texto_parrafo(p0)
+        assert "Etiqueta en negrita:" in motor.texto_parrafo(p0)
 
-    def test_commit_genera_respaldo(self, surgeon: DocxSurgeon, tmp_path: Path):
+    def prueba_commit_genera_respaldo(self, motor: MotorDocx, tmp_path: Path):
         """commit_changes sobreescribiendo el original genera archivo de respaldo."""
-        surgeon.surgical_replace("datos viejos", "datos respaldados")
-        res = surgeon.commit_changes()
+        motor.reemplazar_quirurgico("datos viejos", "datos respaldados")
+        res = motor.commit_changes()
         assert res["committed"] is True
         assert res["backup_path"] is not None
         assert Path(res["backup_path"]).exists()
 
-    def test_ensamblar_plantilla_maestra_sintetica(self, tmp_path: Path):
+    def prueba_ensamblar_plantilla_maestra_sintetica(self, tmp_path: Path):
         """ensamblar_plantilla_maestra une portada, preserva índice e inyecta cuerpo."""
         p_plantilla = tmp_path / "plantilla.docx"
         p_hoja = tmp_path / "hoja.docx"
@@ -432,20 +432,20 @@ class TestMotorDesplazamientosYClonado:
         _crear_docx_sintetico(p_cuerpo)
 
         # Configurar plantilla con Índice y Resumen
-        s_pl = DocxSurgeon(p_plantilla)
-        s_pl.surgical_replace("Etiqueta en negrita:", "Portada vieja")
-        s_pl.surgical_replace("Repetido aqui y Repetido alla.", "Índice de materias")
-        s_pl.surgical_replace("Texto de parrafo tercero largo para pruebas de inspeccion.", "Resumen viejo")
+        s_pl = MotorDocx(p_plantilla)
+        s_pl.reemplazar_quirurgico("Etiqueta en negrita:", "Portada vieja")
+        s_pl.reemplazar_quirurgico("Repetido aqui y Repetido alla.", "Índice de materias")
+        s_pl.reemplazar_quirurgico("Texto de parrafo tercero largo para pruebas de inspeccion.", "Resumen viejo")
         s_pl.commit_changes()
 
         # Configurar cuerpo con Resumen nuevo y texto EmpleaTEC
-        s_cu = DocxSurgeon(p_cuerpo)
-        s_cu.surgical_replace("Etiqueta en negrita:", "Resumen")
-        s_cu.surgical_replace("Texto normal con datos viejos.", " El proyecto EmpleaTEC inicia aqui.")
+        s_cu = MotorDocx(p_cuerpo)
+        s_cu.reemplazar_quirurgico("Etiqueta en negrita:", "Resumen")
+        s_cu.reemplazar_quirurgico("Texto normal con datos viejos.", " El proyecto EmpleaTEC inicia aqui.")
         s_cu.commit_changes()
 
         # Ejecutar ensamblado en s_pl
-        cirujano = DocxSurgeon(p_plantilla)
+        cirujano = MotorDocx(p_plantilla)
         res = cirujano.ensamblar_plantilla_maestra(
             ruta_hoja_presentacion=p_hoja,
             ruta_contenido_cuerpo=p_cuerpo,
@@ -459,25 +459,25 @@ class TestMotorDesplazamientosYClonado:
         commit = cirujano.commit_changes()
         assert commit["committed"] is True
 
-    def test_exportar_a_markdown(self, surgeon: DocxSurgeon, tmp_path: Path):
+    def prueba_exportar_a_markdown(self, motor: MotorDocx, tmp_path: Path):
         """exportar_a_markdown genera archivo Markdown sin alterar el DOCX original."""
         salida_md = tmp_path / "resultado.md"
-        res = surgeon.exportar_a_markdown(salida_md)
+        res = motor.exportar_a_markdown(salida_md)
         assert res["success"] is True
         assert salida_md.exists()
         assert salida_md.stat().st_size > 0
         contenido = salida_md.read_text(encoding="utf-8")
         assert len(contenido) > 0
-        assert surgeon.path.exists()
+        assert motor.path.exists()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TESTS: Jerarquía APA 7, encabezados y regresión (M8, M9, M10, M11)
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestApaJerarquiaYRegresion:
-    def test_heading4_nivel_apa7(self):
-        el = apa_heading4("Metodología")
+class PruebaApaJerarquiaYRegresion:
+    def prueba_heading4_nivel_apa7(self):
+        el = apa_encabezado4("Metodología")
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         ind = ppr.find(qn("w", "ind"))
@@ -485,8 +485,8 @@ class TestApaJerarquiaYRegresion:
         texto = "".join((t.text or "") for t in el.iter(qn("w", "t")))
         assert texto.endswith(".")
 
-    def test_heading5_nivel_apa7(self):
-        el = apa_heading5("Participantes")
+    def prueba_heading5_nivel_apa7(self):
+        el = apa_encabezado5("Participantes")
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         ind = ppr.find(qn("w", "ind"))
@@ -499,22 +499,22 @@ class TestApaJerarquiaYRegresion:
             for r in runs
         )
 
-    def test_centered_text_portada(self):
-        el = apa_centered_text("Título de Portada", bold=True)
+    def prueba_centered_text_portada(self):
+        el = apa_texto_centrado("Título de Portada", negrita=True)
         ppr = el.find(qn("w", "pPr"))
         assert ppr is not None
         jc = ppr.find(qn("w", "jc"))
         assert jc is not None and jc.get(qn("w", "val")) == "center"
 
-    def test_salto_de_pagina(self):
-        el = apa_page_break()
+    def prueba_salto_de_pagina(self):
+        el = apa_salto_pagina()
         br = el.find(f".//{qn('w', 'br')}")
         assert br is not None
         assert br.get(qn("w", "type")) == "page"
 
-    def test_referencia_cursiva_parcial(self):
+    def prueba_referencia_cursiva_parcial(self):
         texto = "García, J. (2022). Título del libro. Editorial."
-        el = apa_reference_entry(texto, cursiva="Título del libro")
+        el = apa_entrada_referencia(texto, cursiva="Título del libro")
         runs = el.findall(qn("w", "r"))
         run_cursiva = None
         for r in runs:
@@ -526,18 +526,18 @@ class TestApaJerarquiaYRegresion:
                     break
         assert run_cursiva is not None
 
-    def test_header_page_number(self):
-        hdr = apa_header_page_number()
+    def prueba_header_page_number(self):
+        hdr = apa_numero_pagina_encabezado()
         jc = hdr.find(f".//{qn('w', 'jc')}")
         assert jc is not None and jc.get(qn("w", "val")) == "right"
         fld = hdr.find(f".//{qn('w', 'fldSimple')}")
         assert fld is not None and fld.get(qn("w", "instr")) == "PAGE"
 
 
-class TestSurgicalInjectImageYEsquema:
+class PruebaSurgicalInjectImageYEsquema:
     """Pruebas de inyeccion de imagenes, registro de Content-Type y esquema canónico OOXML."""
 
-    def test_inject_image_jpg_content_types_y_aspect_ratio(self, tmp_docx: Path, tmp_path: Path):
+    def prueba_inject_image_jpg_content_types_y_aspect_ratio(self, tmp_docx: Path, tmp_path: Path):
         """Valida que surgical_inject_image registre image/jpeg en [Content_Types].xml y respete aspect ratio."""
         import zipfile
 
@@ -549,13 +549,13 @@ class TestSurgicalInjectImageYEsquema:
         img = PILImage.new("RGB", (600, 200), color=(245, 158, 11))
         img.save(str(img_path), "JPEG")
 
-        surgeon = DocxSurgeon(tmp_docx)
-        resultado = surgeon.surgical_inject_image("//w:body//w:p[1]", img_path)
+        motor = MotorDocx(tmp_docx)
+        resultado = motor.inyectar_imagen_quirurgica("//w:body//w:p[1]", img_path)
         assert resultado["success"] is True
         assert "injected_rId" in resultado
 
         salida_docx = tmp_path / "docx_con_imagen.docx"
-        commit_res = surgeon.commit_changes(salida_docx)
+        commit_res = motor.commit_changes(salida_docx)
         assert commit_res["committed"] is True
         assert salida_docx.exists()
 
@@ -570,7 +570,7 @@ class TestSurgicalInjectImageYEsquema:
         assert len(doc.paragraphs) >= 1
 
         # 4. Verificar que la proporcion cx / cy en el XML inyectado respete 3:1
-        surgeon_verif = DocxSurgeon(salida_docx)
+        surgeon_verif = MotorDocx(salida_docx)
         drawing = surgeon_verif.tree.find(".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}drawing")
         assert drawing is not None
         extent = drawing.find(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")
@@ -580,7 +580,7 @@ class TestSurgicalInjectImageYEsquema:
         ratio = cx / cy
         assert abs(ratio - 3.0) < 0.05
 
-    def test_inject_image_png_content_types(self, tmp_docx: Path, tmp_path: Path):
+    def prueba_inject_image_png_content_types(self, tmp_docx: Path, tmp_path: Path):
         """Valida que surgical_inject_image registre image/png en [Content_Types].xml."""
         import zipfile
 
@@ -591,12 +591,12 @@ class TestSurgicalInjectImageYEsquema:
         img = PILImage.new("RGBA", (250, 250), color=(16, 185, 129, 255))
         img.save(str(img_path), "PNG")
 
-        surgeon = DocxSurgeon(tmp_docx)
-        res = surgeon.surgical_inject_image("//w:body//w:p[1]", img_path)
+        motor = MotorDocx(tmp_docx)
+        res = motor.inyectar_imagen_quirurgica("//w:body//w:p[1]", img_path)
         assert res["success"] is True
 
         salida = tmp_path / "docx_png.docx"
-        surgeon.commit_changes(salida)
+        motor.commit_changes(salida)
 
         with zipfile.ZipFile(salida, "r") as z:
             ct_xml = z.read("[Content_Types].xml").decode("utf-8")
@@ -606,10 +606,10 @@ class TestSurgicalInjectImageYEsquema:
         doc = docx.Document(str(salida))
         assert len(doc.paragraphs) >= 1
 
-    def test_rpr_orden_canonico_ooxml(self):
-        """Valida que _make_run escriba los hijos de rPr en el orden canónico exigido por OOXML (rFonts antes de b/i/sz)."""
-        from lucero.plantillas_apa import _make_run
-        run_el = _make_run("Texto formateado", bold=True, italic=True)
+    def prueba_rpr_orden_canonico_ooxml(self):
+        """Valida que _crear_run escriba los hijos de rPr en el orden canónico exigido por OOXML (rFonts antes de b/i/sz)."""
+        from lucero.plantillas_apa import _crear_run
+        run_el = _crear_run("Texto formateado", negrita=True, cursiva=True)
         rpr = run_el.find(qn("w", "rPr"))
         assert rpr is not None
 

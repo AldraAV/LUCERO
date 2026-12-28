@@ -3,11 +3,20 @@
   "name": "editar_estilo",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
+      "expresion_xpath": {
+        "title": "Expresion Xpath",
         "type": "string"
       },
-      "output_path": {
+      "propiedades": {
+        "additionalProperties": true,
+        "title": "Propiedades",
+        "type": "object"
+      },
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -17,22 +26,13 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
-      },
-      "properties": {
-        "additionalProperties": true,
-        "title": "Properties",
-        "type": "object"
-      },
-      "xpath_expr": {
-        "title": "Xpath Expr",
-        "type": "string"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "docx_path",
-      "xpath_expr",
-      "properties"
+      "ruta_docx",
+      "expresion_xpath",
+      "propiedades"
     ],
     "title": "editar_estiloArguments",
     "type": "object"

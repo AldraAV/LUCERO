@@ -1,6 +1,6 @@
 [project]
 name = "LUCERO-MCP"
-version = "1.1.0"
+version = "2.0.0"
 description = "Servidor MCP para edicion OOXML a nivel de XML en Word (.docx), Excel (.xlsx) y PowerPoint (.pptx) sin perdida de formato."
 authors = [{ name = "AldraAV", email = "manhalev1520@gmail.com" }]
 requires-python = ">=3.11"
@@ -37,8 +37,7 @@ dev = [
 ]
 
 [project.scripts]
-lucero = "lucero.servidor:run"
-aldradoc = "lucero.servidor:run"
+lucero = "lucero.servidor:ejecutar_servidor"
 
 [build-system]
 requires = ["hatchling"]
@@ -64,4 +63,6 @@ warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = ["prueba_*.py", "test_*.py"]
+python_files = ["prueba_*.py"]
+python_classes = ["Prueba*"]
+python_functions = ["prueba_*"]

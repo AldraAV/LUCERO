@@ -1,66 +1,76 @@
+"""Esquemas Pydantic del submodulo documentos_mcp."""
+
 from enum import Enum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 
-class DocumentFormat(str, Enum):
+class FormatoDocumento(str, Enum):
     DOCX = "docx"
     PDF = "pdf"
     MD = "md"
     TXT = "txt"
     PPTX = "pptx"
 
-class ExtractType(str, Enum):
-    FULL_TEXT = "full_text"
-    METADATA = "metadata"
-    TABLES = "tables"
-    IMAGES = "images"
-    ALL = "all"
 
-class ReadDocumentRequest(BaseModel):
-    file_path: str = Field(..., description="Path to document file")
-    format: DocumentFormat | None = Field(None, description="Auto-detect if None")
-    extract_type: ExtractType = Field(ExtractType.FULL_TEXT)
-    include_metadata: bool = True
-    
-    @field_validator("file_path")
+class TipoExtraccion(str, Enum):
+    TEXTO_COMPLETO = "full_text"
+    METADATOS = "metadata"
+    TABLAS = "tables"
+    IMAGENES = "images"
+    TODO = "all"
+
+
+class SolicitudLecturaDocumento(BaseModel):
+    ruta_archivo: str = Field(..., description="Ruta al archivo de documento")
+    formato: FormatoDocumento | None = Field(None, description="Deteccion automatica si es None")
+    tipo_extraccion: TipoExtraccion = Field(TipoExtraccion.TEXTO_COMPLETO)
+    incluir_metadatos: bool = True
+
+    @field_validator("ruta_archivo")
     @classmethod
-    def validate_path(cls, v: str) -> str:
+    def validar_ruta(cls, valor: str) -> str:
         from pathlib import Path
-        if not Path(v).exists():
-            raise ValueError(f"File not found: {v}")
-        return v
 
-class WriteDocumentRequest(BaseModel):
-    file_path: str
-    content: str
-    format: DocumentFormat
-    append: bool = False
-    encrypt: bool = False
-    style_template: str | None = None  # Name of predefined style
+        if not Path(valor).exists():
+            raise ValueError(f"Archivo no encontrado: {valor}")
+        return valor
 
-class TransformDocumentRequest(BaseModel):
-    source_path: str
-    target_format: DocumentFormat
-    encrypt: bool = False
-    compress: bool = False
-    options: dict[str, Any] = Field(default_factory=dict)
 
-class ProcessForAgentRequest(BaseModel):
-    file_path: str
-    chunk_size: int = 2000
-    include_embeddings: bool = False
-    include_metadata: bool = True
-    output_format: Literal["json", "msgpack"] = "json"
+class SolicitudEscrituraDocumento(BaseModel):
+    ruta_archivo: str
+    contenido: str
+    formato: FormatoDocumento
+    anexar: bool = False
+    cifrar: bool = False
+    plantilla_estilo: str | None = None
 
-class ToolResponse(BaseModel):
+
+class SolicitudTransformacionDocumento(BaseModel):
+    ruta_origen: str
+    formato_destino: FormatoDocumento
+    cifrar: bool = False
+    comprimir: bool = False
+    opciones: dict[str, Any] = Field(default_factory=dict)
+
+
+class SolicitudProcesamientoAgente(BaseModel):
+    ruta_archivo: str
+    tamano_bloque: int = 2000
+    incluir_vectores: bool = False
+    incluir_metadatos: bool = True
+    formato_salida: Literal["json", "msgpack"] = "json"
+
+
+class RespuestaHerramienta(BaseModel):
     success: bool
     data: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
     elapsed_ms: float = 0.0
-    
-class SchemaResponse(BaseModel):
-    platform: str
-    tools: list[dict[str, Any]]
-    version: str = "1.0.0"
+
+
+class RespuestaEsquema(BaseModel):
+    plataforma: str
+    herramientas: list[dict[str, Any]]
+    version: str = "2.0.0"

@@ -11,11 +11,11 @@
         "title": "Cambios",
         "type": "array"
       },
-      "docx_path": {
-        "title": "Docx Path",
+      "ruta_docx": {
+        "title": "Ruta Docx",
         "type": "string"
       },
-      "output_path": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -25,7 +25,7 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
       "simulacion": {
         "default": false,
@@ -34,7 +34,7 @@
       }
     },
     "required": [
-      "docx_path",
+      "ruta_docx",
       "cambios"
     ],
     "title": "editar_titulosArguments",

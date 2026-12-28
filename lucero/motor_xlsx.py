@@ -25,24 +25,24 @@ except ImportError:
     coordinate_to_tuple = get_column_letter = range_boundaries = None
     Table = TableStyleInfo = None
 
-from .utilidades import get_logger, validate_xlsx
+from .utilidades import obtener_registro, validar_xlsx
 
-registro = get_logger("lucero.motor_xlsx")
+registro = obtener_registro("lucero.motor_xlsx")
 
 
-class ErrorXlsxSurgeon(Exception):
+class ErrorMotorXlsx(Exception):
     """Excepcion base para errores del motor Excel."""
 
 
-class ErrorHojaNoEncontrada(ErrorXlsxSurgeon):
+class ErrorHojaNoEncontrada(ErrorMotorXlsx):
     """Se lanza cuando una hoja solicitada no existe en el libro."""
 
 
-class ErrorCeldaInvalida(ErrorXlsxSurgeon):
+class ErrorCeldaInvalida(ErrorMotorXlsx):
     """Se lanza cuando una coordenada o rango de celdas es invalido."""
 
 
-class XlsxSurgeon:
+class MotorXlsx:
     """
     Motor unificado para hojas de calculo Excel (.xlsx / .xlsm).
     Ofrece tanto API de instancia (context manager con guardado transaccional)
@@ -69,7 +69,7 @@ class XlsxSurgeon:
         self._modificado: bool = False
 
         if self.ruta:
-            validate_xlsx(self.ruta)
+            validar_xlsx(self.ruta)
             registro.info("Cargando libro Excel: %s", self.ruta.name)
             self._libro = openpyxl.load_workbook(
                 filename=str(self.ruta),
@@ -526,11 +526,11 @@ class XlsxSurgeon:
     # ─────────────────────────────────────────────────────────────────────────
 
     @classmethod
-    def inspect_sheets(cls, excel_path: str) -> dict[str, Any]:
+    def inspeccionar_hojas_archivo(cls, ruta_excel: str) -> dict[str, Any]:
         """Inspecciona todas las hojas de un libro Excel a partir de su ruta."""
-        p = Path(excel_path)
+        p = Path(ruta_excel)
         if not p.exists():
-            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_excel}")
 
         with cls(p, solo_lectura=False) as motor:
             hojas = motor.inspeccionar_hojas()
@@ -541,34 +541,34 @@ class XlsxSurgeon:
             }
 
     @classmethod
-    def inspect_cells(
+    def inspeccionar_celdas_archivo(
         cls,
-        excel_path: str,
-        sheet_name: str | None = None,
-        cell_range: str | None = None,
-        max_rows: int = 100,
+        ruta_excel: str,
+        nombre_hoja: str | None = None,
+        rango_celdas: str | None = None,
+        max_filas: int = 100,
     ) -> dict[str, Any]:
         """
         Inspecciona celdas, valores, valores calculados (data_only=True), formulas
         y estilos en un rango de una hoja de calculo.
         """
-        p = Path(excel_path)
+        p = Path(ruta_excel)
         if not p.exists():
-            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_excel}")
 
         wb = openpyxl.load_workbook(p, data_only=False)
         wb_data = openpyxl.load_workbook(p, data_only=True)
         try:
-            nombre_hoja = (
-                sheet_name if sheet_name and sheet_name in wb.sheetnames else wb.active.title
+            hoja_objetivo = (
+                nombre_hoja if nombre_hoja and nombre_hoja in wb.sheetnames else wb.active.title
             )
-            ws = wb[nombre_hoja]
-            ws_data = wb_data[nombre_hoja]
+            ws = wb[hoja_objetivo]
+            ws_data = wb_data[hoja_objetivo]
 
             celdas_resultado: dict[str, Any] = {}
 
-            if cell_range:
-                rango = ws[cell_range]
+            if rango_celdas:
+                rango = ws[rango_celdas]
                 if isinstance(rango, openpyxl.cell.cell.Cell):
                     rango_filas: Any = ((rango,),)
                 elif (
@@ -580,12 +580,12 @@ class XlsxSurgeon:
                 else:
                     rango_filas = rango
             else:
-                rango_filas = ws.iter_rows(max_row=max_rows)
+                rango_filas = ws.iter_rows(max_row=max_filas)
 
             filas_procesadas = 0
             for fila in rango_filas:
                 filas_procesadas += 1
-                if filas_procesadas > max_rows:
+                if filas_procesadas > max_filas:
                     break
                 for celda in fila:
                     if celda is None or (celda.value is None and not celda.comment):
@@ -620,12 +620,12 @@ class XlsxSurgeon:
 
             rango_defecto = (
                 f"A1:{get_column_letter(ws.max_column or 1)}"
-                f"{min(ws.max_row or 1, max_rows)}"
+                f"{min(ws.max_row or 1, max_filas)}"
             )
             return {
                 "archivo": str(p),
                 "hoja": ws.title,
-                "rango_inspeccionado": cell_range or rango_defecto,
+                "rango_inspeccionado": rango_celdas or rango_defecto,
                 "total_celdas_con_dato": len(celdas_resultado),
                 "celdas": celdas_resultado,
             }
@@ -634,27 +634,27 @@ class XlsxSurgeon:
             wb_data.close()
 
     @classmethod
-    def surgical_replace_cell(
+    def reemplazar_celda_archivo(
         cls,
-        excel_path: str,
-        coordinate: str,
-        new_value: str,
-        sheet_name: str | None = None,
-        is_formula: bool = False,
-        output_path: str | None = None,
+        ruta_excel: str,
+        coordenada: str,
+        nuevo_valor: str,
+        nombre_hoja: str | None = None,
+        es_formula: bool = False,
+        ruta_salida: str | None = None,
     ) -> dict[str, Any]:
         """Modifica atomicamente una celda en un libro Excel preservando estilos."""
-        p = Path(excel_path)
+        p = Path(ruta_excel)
         if not p.exists():
-            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_excel}")
 
-        destino = Path(output_path) if output_path else p
+        destino = Path(ruta_salida) if ruta_salida else p
         with cls(p) as motor:
             res = motor.reemplazar_celda_quirurgica(
-                nombre_hoja=sheet_name,
-                coordenada=coordinate,
-                nuevo_valor=new_value,
-                es_formula=is_formula,
+                nombre_hoja=nombre_hoja,
+                coordenada=coordenada,
+                nuevo_valor=nuevo_valor,
+                es_formula=es_formula,
             )
             motor.guardar(destino)
             return {
@@ -667,64 +667,64 @@ class XlsxSurgeon:
             }
 
     @classmethod
-    def surgical_inject_table(
+    def inyectar_tabla_archivo(
         cls,
-        excel_path: str,
-        start_cell: str,
-        headers: list[str],
-        rows: list[list[Any]],
-        sheet_name: str | None = None,
-        table_name: str | None = None,
-        apply_aurora_style: bool = False,
-        output_path: str | None = None,
+        ruta_excel: str,
+        celda_inicio: str,
+        encabezados: list[str],
+        filas: list[list[Any]],
+        nombre_hoja: str | None = None,
+        nombre_tabla: str | None = None,
+        aplicar_estilo_aurora: bool = False,
+        ruta_salida: str | None = None,
     ) -> dict[str, Any]:
         """Inyecta una tabla estructurada en un libro Excel y guarda el resultado."""
-        p = Path(excel_path)
+        p = Path(ruta_excel)
         if not p.exists():
-            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_excel}")
 
-        destino = Path(output_path) if output_path else p
+        destino = Path(ruta_salida) if ruta_salida else p
         with cls(p) as motor:
             res = motor.inyectar_tabla_quirurgica(
-                nombre_hoja=sheet_name,
-                celda_inicio=start_cell,
-                encabezados=headers,
-                filas=rows,
-                nombre_tabla=table_name,
-                aplicar_estilo_aurora=apply_aurora_style,
+                nombre_hoja=nombre_hoja,
+                celda_inicio=celda_inicio,
+                encabezados=encabezados,
+                filas=filas,
+                nombre_tabla=nombre_tabla,
+                aplicar_estilo_aurora=aplicar_estilo_aurora,
             )
             motor.guardar(destino)
             return {
                 "exito": True,
                 "archivo_salida": str(destino),
                 "hoja": res["hoja"],
-                "celda_inicio": start_cell,
+                "celda_inicio": celda_inicio,
                 "total_encabezados": res["total_columnas"],
                 "total_filas_inyectadas": res["total_filas_datos"],
             }
 
     @classmethod
-    def surgical_search_replace(
+    def buscar_reemplazar_archivo(
         cls,
-        excel_path: str,
-        search_text: str,
-        replace_text: str,
-        sheet_name: str | None = None,
-        exact_match: bool = False,
-        output_path: str | None = None,
+        ruta_excel: str,
+        texto_buscar: str,
+        texto_reemplazo: str,
+        nombre_hoja: str | None = None,
+        coincidencia_exacta: bool = False,
+        ruta_salida: str | None = None,
     ) -> dict[str, Any]:
         """Busca y reemplaza texto en celdas no-formula de un libro Excel."""
-        p = Path(excel_path)
+        p = Path(ruta_excel)
         if not p.exists():
-            raise FileNotFoundError(f"Archivo no encontrado: {excel_path}")
+            raise FileNotFoundError(f"Archivo no encontrado: {ruta_excel}")
 
-        destino = Path(output_path) if output_path else p
+        destino = Path(ruta_salida) if ruta_salida else p
         with cls(p) as motor:
             res = motor.buscar_y_reemplazar(
-                texto_buscar=search_text,
-                texto_reemplazo=replace_text,
-                nombre_hoja=sheet_name,
-                coincidencia_exacta=exact_match,
+                texto_buscar=texto_buscar,
+                texto_reemplazo=texto_reemplazo,
+                nombre_hoja=nombre_hoja,
+                coincidencia_exacta=coincidencia_exacta,
             )
             motor.guardar(destino)
             return {
@@ -744,7 +744,7 @@ class XlsxSurgeon:
         """Guarda el libro en disco preservando integridad."""
         destino = Path(ruta_destino) if ruta_destino else self.ruta
         if not destino:
-            raise ErrorXlsxSurgeon(
+            raise ErrorMotorXlsx(
                 "No se especifico ninguna ruta de destino para guardar el archivo Excel."
             )
 
@@ -755,25 +755,19 @@ class XlsxSurgeon:
         registro.info("Libro guardado exitosamente.")
         return destino.resolve()
 
-    def close(self) -> None:
+    def cerrar(self) -> None:
         """Cierra el libro de openpyxl y libera descriptores de archivo."""
         if self._libro is not None:
             try:
                 self._libro.close()
-                registro.debug("Workbook de openpyxl cerrado correctamente.")
+                registro.debug("Libro de openpyxl cerrado correctamente.")
             except Exception as err:
-                registro.warning("Advertencia al cerrar el workbook: %s", err)
+                registro.warning("Advertencia al cerrar el libro: %s", err)
             finally:
                 self._libro = None
 
-    def __enter__(self) -> XlsxSurgeon:
+    def __enter__(self) -> MotorXlsx:
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        self.close()
-
-
-# Aliases de compatibilidad
-CirujanoXlsx = XlsxSurgeon
-ExcelSurgeon = XlsxSurgeon
-MotorXlsx = XlsxSurgeon
+        self.cerrar()

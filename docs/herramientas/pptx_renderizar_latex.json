@@ -3,11 +3,6 @@
   "name": "pptx_renderizar_latex",
   "parameters": {
     "properties": {
-      "background_hex": {
-        "default": "FFFFFF",
-        "title": "Background Hex",
-        "type": "string"
-      },
       "color_hex": {
         "default": "000000",
         "title": "Color Hex",
@@ -18,23 +13,28 @@
         "title": "Dpi",
         "type": "integer"
       },
+      "es_transparente": {
+        "default": true,
+        "title": "Es Transparente",
+        "type": "boolean"
+      },
+      "fondo_hex": {
+        "default": "FFFFFF",
+        "title": "Fondo Hex",
+        "type": "string"
+      },
       "formula_latex": {
         "title": "Formula Latex",
         "type": "string"
       },
-      "output_png": {
-        "title": "Output Png",
+      "ruta_salida_png": {
+        "title": "Ruta Salida Png",
         "type": "string"
-      },
-      "transparent": {
-        "default": true,
-        "title": "Transparent",
-        "type": "boolean"
       }
     },
     "required": [
       "formula_latex",
-      "output_png"
+      "ruta_salida_png"
     ],
     "title": "pptx_renderizar_latexArguments",
     "type": "object"

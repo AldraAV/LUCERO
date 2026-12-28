@@ -24,10 +24,6 @@
         "title": "Docente",
         "type": "string"
       },
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
       "entradas_indice": {
         "items": {
           "items": {},
@@ -48,7 +44,11 @@
         "title": "Materia",
         "type": "string"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -58,7 +58,7 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
       "unidad": {
         "title": "Unidad",
@@ -66,7 +66,7 @@
       }
     },
     "required": [
-      "docx_path",
+      "ruta_docx",
       "materia",
       "evidencia",
       "alumnos",

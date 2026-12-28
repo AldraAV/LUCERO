@@ -3,10 +3,6 @@
   "name": "gestionar_bloques",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
       "operaciones": {
         "items": {
           "additionalProperties": true,
@@ -15,7 +11,11 @@
         "title": "Operaciones",
         "type": "array"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -25,7 +25,7 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
       "simulacion": {
         "default": false,
@@ -34,7 +34,7 @@
       }
     },
     "required": [
-      "docx_path",
+      "ruta_docx",
       "operaciones"
     ],
     "title": "gestionar_bloquesArguments",

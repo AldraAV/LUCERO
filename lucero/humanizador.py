@@ -19,12 +19,12 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
-from .motor_docx import MotorDocx as DocxSurgeon
-from .utilidades import NS, get_logger
+from .motor_docx import MotorDocx
+from .utilidades import NS, obtener_registro
 
-logger = get_logger("lucero.humanizador")
+registro = obtener_registro("lucero.humanizador")
 
-URL_GEMINI_DEFAULT = (
+URL_GEMINI_PREDETERMINADA = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-2.5-flash:generateContent"
 )
@@ -61,7 +61,7 @@ def llamar_llm_humanizador(
     texto: str,
     clave_api: str,
     espera_segundos: float = 4.1,
-    url_api: str = URL_GEMINI_DEFAULT,
+    url_api: str = URL_GEMINI_PREDETERMINADA,
 ) -> str:
     """
     Invoca la API REST de Gemini enviando la credencial exclusivamente por cabecera
@@ -103,10 +103,10 @@ def llamar_llm_humanizador(
                 return str(texto_generado).strip()
             except (KeyError, IndexError, TypeError):
                 return texto
-        logger.warning("Error en API de Gemini: codigo HTTP %s", respuesta.status_code)
+        registro.warning("Error en API de Gemini: codigo HTTP %s", respuesta.status_code)
         return texto
     except requests.RequestException as err:
-        logger.error("Fallo de conexion con Gemini: %s", err)
+        registro.error("Fallo de conexion con Gemini: %s", err)
         return texto
 
 
@@ -125,18 +125,18 @@ def humanizar_documento_completo(
             "Humanizacion externa desactivada por defecto. "
             "Configure LUCERO_PERMITIR_API_EXTERNA=1 o pase permitir_api_externa=True."
         )
-        logger.warning(mensaje)
+        registro.warning(mensaje)
         return {"exito": False, "parrafos_modificados": 0, "motivo": mensaje}
 
     clave_api = obtener_clave_gemini(ruta_env=ruta_env)
     if not clave_api:
         mensaje = "Operacion abortada: no se encontro GEMINI_API_KEY en el entorno."
-        logger.error(mensaje)
+        registro.error(mensaje)
         return {"exito": False, "parrafos_modificados": 0, "motivo": mensaje}
 
-    cirujano = DocxSurgeon(ruta_docx)
-    nodos_parrafo = cirujano.find_by_xpath("//w:p")
-    logger.info(
+    cirujano = MotorDocx(ruta_docx)
+    nodos_parrafo = cirujano.buscar_por_xpath("//w:p")
+    registro.info(
         "Analisis inicial: se detectaron %d parrafos en la estructura XML.",
         len(nodos_parrafo),
     )
@@ -168,11 +168,11 @@ def humanizar_documento_completo(
 
     if parrafos_modificados > 0:
         cirujano.commit_changes()
-        logger.info(
+        registro.info(
             "Humanizacion completada: %d parrafos actualizados.",
             parrafos_modificados,
         )
     else:
-        logger.info("Sin parrafos candidatos o sin cambios tras el analisis.")
+        registro.info("Sin parrafos candidatos o sin cambios tras el analisis.")
 
     return {"exito": True, "parrafos_modificados": parrafos_modificados}

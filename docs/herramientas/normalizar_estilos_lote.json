@@ -3,35 +3,64 @@
   "name": "normalizar_estilos_lote",
   "parameters": {
     "properties": {
-      "file_path": {
-        "title": "File Path",
+      "alineacion": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Alineacion"
+      },
+      "es_actualizar_predeterminados": {
+        "default": false,
+        "title": "Es Actualizar Predeterminados",
+        "type": "boolean"
+      },
+      "espacio_posterior": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Espacio Posterior"
+      },
+      "interlineado": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Interlineado"
+      },
+      "nombre_fuente": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Nombre Fuente"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
         "type": "string"
       },
-      "set_align": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Set Align"
-      },
-      "set_font": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Set Font"
-      },
-      "set_line_spacing": {
+      "tamano_medios_puntos": {
         "anyOf": [
           {
             "type": "integer"
@@ -41,33 +70,9 @@
           }
         ],
         "default": null,
-        "title": "Set Line Spacing"
+        "title": "Tamano Medios Puntos"
       },
-      "set_size_half_pts": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Set Size Half Pts"
-      },
-      "set_space_after": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Set Space After"
-      },
-      "target_xpath": {
+      "xpath_objetivo": {
         "anyOf": [
           {
             "type": "string"
@@ -77,16 +82,11 @@
           }
         ],
         "default": null,
-        "title": "Target Xpath"
-      },
-      "update_doc_defaults": {
-        "default": false,
-        "title": "Update Doc Defaults",
-        "type": "boolean"
+        "title": "Xpath Objetivo"
       }
     },
     "required": [
-      "file_path"
+      "ruta_archivo"
     ],
     "title": "normalizar_estilos_loteArguments",
     "type": "object"

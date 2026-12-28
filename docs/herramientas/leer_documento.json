@@ -3,43 +3,7 @@
   "name": "leer_documento",
   "parameters": {
     "properties": {
-      "end_line": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "End Line"
-      },
-      "extract_type": {
-        "default": "full_text",
-        "title": "Extract Type",
-        "type": "string"
-      },
-      "file_path": {
-        "title": "File Path",
-        "type": "string"
-      },
-      "limit": {
-        "default": 8000,
-        "title": "Limit",
-        "type": "integer"
-      },
-      "offset": {
-        "default": 0,
-        "title": "Offset",
-        "type": "integer"
-      },
-      "outline_only": {
-        "default": false,
-        "title": "Outline Only",
-        "type": "boolean"
-      },
-      "search_query": {
+      "consulta_busqueda": {
         "anyOf": [
           {
             "type": "string"
@@ -49,9 +13,19 @@
           }
         ],
         "default": null,
-        "title": "Search Query"
+        "title": "Consulta Busqueda"
       },
-      "start_line": {
+      "desplazamiento": {
+        "default": 0,
+        "title": "Desplazamiento",
+        "type": "integer"
+      },
+      "limite": {
+        "default": 8000,
+        "title": "Limite",
+        "type": "integer"
+      },
+      "linea_fin": {
         "anyOf": [
           {
             "type": "integer"
@@ -61,11 +35,37 @@
           }
         ],
         "default": null,
-        "title": "Start Line"
+        "title": "Linea Fin"
+      },
+      "linea_inicio": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Linea Inicio"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
+        "type": "string"
+      },
+      "solo_esquema": {
+        "default": false,
+        "title": "Solo Esquema",
+        "type": "boolean"
+      },
+      "tipo_extraccion": {
+        "default": "full_text",
+        "title": "Tipo Extraccion",
+        "type": "string"
       }
     },
     "required": [
-      "file_path"
+      "ruta_archivo"
     ],
     "title": "leer_documentoArguments",
     "type": "object"

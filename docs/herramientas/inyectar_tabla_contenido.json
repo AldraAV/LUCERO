@@ -3,20 +3,21 @@
   "name": "inyectar_tabla_contenido",
   "parameters": {
     "properties": {
-      "anchor_text": {
-        "title": "Anchor Text",
+      "posicion": {
+        "default": "replace",
+        "title": "Posicion",
         "type": "string"
       },
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "heading_range": {
+      "rango_encabezados": {
         "default": "1-3",
-        "title": "Heading Range",
+        "title": "Rango Encabezados",
         "type": "string"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -26,22 +27,21 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Ruta Salida"
       },
-      "position": {
-        "default": "replace",
-        "title": "Position",
+      "texto_ancla": {
+        "title": "Texto Ancla",
         "type": "string"
       },
-      "title": {
+      "titulo": {
         "default": "",
-        "title": "Title",
+        "title": "Titulo",
         "type": "string"
       }
     },
     "required": [
-      "docx_path",
-      "anchor_text"
+      "ruta_docx",
+      "texto_ancla"
     ],
     "title": "inyectar_tabla_contenidoArguments",
     "type": "object"

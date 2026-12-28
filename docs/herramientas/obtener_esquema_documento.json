@@ -3,18 +3,18 @@
   "name": "obtener_esquema_documento",
   "parameters": {
     "properties": {
-      "file_path": {
-        "title": "File Path",
-        "type": "string"
-      },
-      "max_items": {
+      "max_elementos": {
         "default": 100,
-        "title": "Max Items",
+        "title": "Max Elementos",
         "type": "integer"
+      },
+      "ruta_archivo": {
+        "title": "Ruta Archivo",
+        "type": "string"
       }
     },
     "required": [
-      "file_path"
+      "ruta_archivo"
     ],
     "title": "obtener_esquema_documentoArguments",
     "type": "object"

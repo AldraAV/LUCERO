@@ -14,17 +14,17 @@ import copy
 
 from lxml import etree
 
-from .motor_docx import DocxSurgeon
-from .utilidades import NS, get_logger, qn
+from .motor_docx import MotorDocx
+from .utilidades import NS, obtener_registro, qn
 
-log = get_logger("lucero.normalizador")
+registro = obtener_registro("lucero.normalizador")
 
-ESTILOS_HEADING_1 = {"Titulo1APA", "Titulo1_APA", "Heading1", "Ttulo1"}
-ESTILOS_HEADING_2 = {"Heading2", "Ttulo2", "Titulo2APA"}
+ESTILOS_ENCABEZADO_1 = {"Titulo1APA", "Titulo1_APA", "Heading1", "Ttulo1"}
+ESTILOS_ENCABEZADO_2 = {"Heading2", "Ttulo2", "Titulo2APA"}
 
 
 def estructurar_portada_institucional(
-    surgeon: DocxSurgeon,
+    motor: MotorDocx,
     materia: str,
     evidencia: str,
     alumnos: list[str],
@@ -38,14 +38,14 @@ def estructurar_portada_institucional(
     Respeta fielmente la alineación centrada y tipografía Times New Roman de 'Formato Evidencias.docx',
     colocando cada enunciado en negrita y su información debajo en texto normal.
     """
-    body = surgeon.tree.find(qn("w", "body"))
+    body = motor.tree.find(qn("w", "body"))
     if body is None:
-        log.error("No se encontró <w:body>")
+        registro.error("No se encontró <w:body>")
         return False
 
     txbx_list = body.xpath("//w:txbxContent", namespaces=NS)
     if not txbx_list:
-        log.warning("No se encontró ningún <w:txbxContent> para la portada")
+        registro.warning("No se encontró ningún <w:txbxContent> para la portada")
         return False
 
     w_ns = NS["w"]
@@ -139,13 +139,13 @@ def estructurar_portada_institucional(
         for p in copy.deepcopy(nuevos_parrafos):
             txbx.append(p)
 
-    surgeon._dirty = True
-    log.info("Portada institucional centrada Times New Roman estructurada (%d párrafos)", len(nuevos_parrafos))
+    motor._dirty = True
+    registro.info("Portada institucional centrada Times New Roman estructurada (%d párrafos)", len(nuevos_parrafos))
     return True
 
 
 def estructurar_indice_general(
-    surgeon: DocxSurgeon,
+    motor: MotorDocx,
     entradas: list[tuple[str, int, int]],  # (texto, nivel, pagina)
     ancla_fin_indice: str = "Introducción",
     titulo_indice: str = "ÍNDICE",
@@ -155,7 +155,7 @@ def estructurar_indice_general(
     encabezado real de inicio del cuerpo (con estilo Heading1 / Titulo1APA).
     Usa Times New Roman 12 pt y tabuladores punteados a 9360 twips.
     """
-    body = surgeon.tree.find(qn("w", "body"))
+    body = motor.tree.find(qn("w", "body"))
     if body is None:
         return False
 
@@ -176,7 +176,7 @@ def estructurar_indice_general(
             if pStyle is not None:
                 estilo = pStyle.get(qn("w", "val")) or ""
         texto = "".join((t.text or "") for t in child.iter(qn("w", "t"))).strip()
-        if estilo in ESTILOS_HEADING_1 and texto.lower() == ancla_fin_indice.lower():
+        if estilo in ESTILOS_ENCABEZADO_1 and texto.lower() == ancla_fin_indice.lower():
             idx_introduccion = i
             break
 
@@ -191,7 +191,7 @@ def estructurar_indice_general(
                     break
 
     if idx_introduccion == -1:
-        log.error("No se encontró el encabezado real de inicio del cuerpo: %r", ancla_fin_indice)
+        registro.error("No se encontró el encabezado real de inicio del cuerpo: %r", ancla_fin_indice)
         return False
 
     # Eliminar TODO entre la portada (índice 0) y el encabezado real de Introducción
@@ -295,12 +295,12 @@ def estructurar_indice_general(
     for offset, p_nuevo in enumerate(bloque_indice):
         body.insert(1 + offset, p_nuevo)
 
-    surgeon._dirty = True
-    log.info("Índice general idempotente inyectado (%d entradas)", len(entradas))
+    motor._dirty = True
+    registro.info("Índice general idempotente inyectado (%d entradas)", len(entradas))
     return True
 
 
-def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
+def limpiar_cuerpo_y_titulos_apa(motor: MotorDocx) -> dict[str, int]:
     """
     Limpia el cuerpo a partir de Introducción:
     1. Elimina párrafos vacíos residuales de plantilla (sin texto, sin imágenes y sin saltos de página).
@@ -308,7 +308,7 @@ def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
     3. Asegura formato APA 7 en encabezados Nivel 1 (centrado, negrita, Times New Roman 12 pt)
        y Nivel 2 (izquierda, negrita, Times New Roman 12 pt).
     """
-    body = surgeon.tree.find(qn("w", "body"))
+    body = motor.tree.find(qn("w", "body"))
     if body is None:
         return {"vacios_eliminados": 0, "titulos_normalizados": 0}
 
@@ -361,7 +361,7 @@ def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
                     val = "ParrafoAPA"
 
                 # Reforzar formato APA 7 en Nivel 1
-                if val in ESTILOS_HEADING_1:
+                if val in ESTILOS_ENCABEZADO_1:
                     jc = pPr.find(qn("w", "jc"))
                     if jc is None:
                         jc = etree.SubElement(pPr, f"{{{w_ns}}}jc")
@@ -386,7 +386,7 @@ def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
                     titulos_normalizados += 1
 
                 # Reforzar formato APA 7 en Nivel 2
-                elif val in ESTILOS_HEADING_2:
+                elif val in ESTILOS_ENCABEZADO_2:
                     jc = pPr.find(qn("w", "jc"))
                     if jc is None:
                         jc = etree.SubElement(pPr, f"{{{w_ns}}}jc")
@@ -410,8 +410,8 @@ def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
                         sz.set(f"{{{w_ns}}}val", "24")
                     titulos_normalizados += 1
 
-    surgeon._dirty = True
-    log.info(
+    motor._dirty = True
+    registro.info(
         "Cuerpo limpiado: %d párrafos vacíos eliminados, %d encabezados normalizados a APA 7",
         vacios_eliminados,
         titulos_normalizados,
@@ -423,7 +423,7 @@ def limpiar_cuerpo_y_titulos_apa(surgeon: DocxSurgeon) -> dict[str, int]:
 
 
 def reordenar_figuras_apa_y_ajustar_aspecto(
-    surgeon: DocxSurgeon,
+    motor: MotorDocx,
     ancho_max_emu: int = 5580000,   # 15.5 cm
     alto_max_emu: int = 4400000,    # 12.2 cm
 ) -> dict[str, int]:
@@ -439,7 +439,7 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
 
     from PIL import Image
 
-    body = surgeon.tree.find(qn("w", "body"))
+    body = motor.tree.find(qn("w", "body"))
     if body is None:
         return {"figuras_reordenadas": 0, "imagenes_escaladas": 0}
 
@@ -450,7 +450,7 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
 
     # Mapear rId -> ruta target dentro del ZIP
     mapa_rels: dict[str, str] = {}
-    for rel in surgeon.rels_tree:
+    for rel in motor.rels_tree:
         rid = rel.get("Id")
         target = rel.get("Target")
         if rid and target:
@@ -495,7 +495,7 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
         i += 1
 
     # 2. Recalcular cx y cy de cada imagen inyectada segun su resolucion real (sin deformacion)
-    with zipfile.ZipFile(io.BytesIO(surgeon._zip_bytes)) as zf:
+    with zipfile.ZipFile(io.BytesIO(motor._zip_bytes)) as zf:
         for blip in body.findall(f".//{{{a_ns}}}blip"):
             rid = blip.get(f"{{{r_ns}}}embed")
             if not rid or rid not in mapa_rels:
@@ -504,7 +504,7 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
             if "image_injected_" not in ruta_zip:
                 continue
 
-            raw_bytes = surgeon.pending_writes.get(ruta_zip)
+            raw_bytes = motor.pending_writes.get(ruta_zip)
             if raw_bytes is None and ruta_zip in zf.namelist():
                 raw_bytes = zf.read(ruta_zip)
             if not raw_bytes:
@@ -534,8 +534,8 @@ def reordenar_figuras_apa_y_ajustar_aspecto(
                     ext_a.set("cy", str(cy))
                 imagenes_escaladas += 1
 
-    surgeon._dirty = True
-    log.info(
+    motor._dirty = True
+    registro.info(
         "Figuras APA 7 ajustadas: %d reordenadas, %d imagenes escaladas proporcionalmente",
         figuras_reordenadas,
         imagenes_escaladas,

@@ -77,7 +77,7 @@ O ejecutando el módulo directamente con Python del entorno virtual:
 }
 ```
 
-> **Compatibilidad v1.1.0:** Las herramientas principales están nombradas en español. Los 51 nombres previos en inglés permanecen registrados como alias `[OBSOLETO]` durante v1.1.x y pueden desactivarse definiendo `LUCERO_SIN_ALIAS_LEGADOS=1`. Consulta el mapa completo en [`docs/herramientas/alias_obsoletos.json`](docs/herramientas/alias_obsoletos.json).
+> **Migración a v2.0.0:** LUCERO expone únicamente las **61 herramientas en español** con parámetros en español y el comando CLI `lucero`. Si vienes de `1.x`, consulta la tabla completa de equivalencias en [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md).
 
 ## Herramientas (61 principales)
 
@@ -157,11 +157,17 @@ LUCERO/
 │   ├── optimizador_tokens.py     Serialización compacta, paginación y diffs
 │   ├── humanizador.py            Utilidad opcional de humanización (off por defecto)
 │   ├── herramientas_elite.py     Análisis documental asistido
-│   ├── documentos_mcp/           Herramientas de lectura, escritura, transformación y cifrado
+│   ├── documentos_mcp/           Submódulo de lectura, escritura, transformación y cifrado
+│   │   ├── api/principal.py      Aplicación FastAPI
+│   │   ├── api/rutas/ejecutar.py Ruta HTTP de ejecución
+│   │   ├── nucleo/               Ejecutor y registro base de herramientas
+│   │   ├── integraciones/        Cifrado AES-256-GCM (`cifrado.py`)
+│   │   └── herramientas/         Herramientas internas de lectura, escritura, transformación y cifrado
 │   └── utilidades.py             Namespaces ECMA-376, validadores y logger a stderr
 ├── tests/                        Pruebas unitarias, E2E y guardias de calidad (100% sintéticas)
 ├── docs/
-│   ├── herramientas/             Esquemas JSON autogenerados e índice maestro
+│   ├── herramientas/             Esquemas JSON autogenerados e índice maestro (61 herramientas)
+│   ├── MIGRACION_2_0.md          Guía de migración 1.x → 2.0.0
 │   └── GUIA_REDACCION_ACADEMICA_Y_ANTIPATRONES_IA.md
 ├── scripts/
 │   └── exportar_herramientas.py  Generador y verificador de esquemas para CI
@@ -190,7 +196,8 @@ uv run pytest -v
 - [`docs/GUIA_REDACCION_ACADEMICA_Y_ANTIPATRONES_IA.md`](docs/GUIA_REDACCION_ACADEMICA_Y_ANTIPATRONES_IA.md): guía de redacción académica
 - [`RESOLUCION_ERRORES.md`](RESOLUCION_ERRORES.md): protocolo de diagnóstico del servidor
 - [`instrucciones.md`](instrucciones.md): instrucciones de uso para agentes
-- [`CHANGELOG.md`](CHANGELOG.md): historial de versiones y migración v1.1.0
+- [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md): guía de migración de `1.x` a `2.0.0` (herramientas, parámetros y módulos)
+- [`CHANGELOG.md`](CHANGELOG.md): historial de versiones y notas de lanzamiento v2.0.0
 
 ## Licencia
 

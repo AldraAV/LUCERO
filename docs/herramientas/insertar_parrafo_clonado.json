@@ -8,11 +8,16 @@
         "title": "Aparicion",
         "type": "integer"
       },
-      "docx_path": {
-        "title": "Docx Path",
+      "posicion": {
+        "default": "despues",
+        "title": "Posicion",
         "type": "string"
       },
-      "output_path": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -22,12 +27,7 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
-      },
-      "posicion": {
-        "default": "despues",
-        "title": "Posicion",
-        "type": "string"
+        "title": "Ruta Salida"
       },
       "segmentos": {
         "items": {
@@ -42,7 +42,7 @@
       }
     },
     "required": [
-      "docx_path",
+      "ruta_docx",
       "texto_ancla",
       "segmentos"
     ],

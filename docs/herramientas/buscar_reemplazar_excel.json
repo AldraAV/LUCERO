@@ -3,16 +3,12 @@
   "name": "buscar_reemplazar_excel",
   "parameters": {
     "properties": {
-      "exact_match": {
+      "es_coincidencia_exacta": {
         "default": false,
-        "title": "Exact Match",
+        "title": "Es Coincidencia Exacta",
         "type": "boolean"
       },
-      "excel_path": {
-        "title": "Excel Path",
-        "type": "string"
-      },
-      "output_path": {
+      "nombre_hoja": {
         "anyOf": [
           {
             "type": "string"
@@ -22,17 +18,13 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Nombre Hoja"
       },
-      "replace_text": {
-        "title": "Replace Text",
+      "ruta_excel": {
+        "title": "Ruta Excel",
         "type": "string"
       },
-      "search_text": {
-        "title": "Search Text",
-        "type": "string"
-      },
-      "sheet_name": {
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -42,13 +34,21 @@
           }
         ],
         "default": null,
-        "title": "Sheet Name"
+        "title": "Ruta Salida"
+      },
+      "texto_busqueda": {
+        "title": "Texto Busqueda",
+        "type": "string"
+      },
+      "texto_reemplazo": {
+        "title": "Texto Reemplazo",
+        "type": "string"
       }
     },
     "required": [
-      "excel_path",
-      "search_text",
-      "replace_text"
+      "ruta_excel",
+      "texto_busqueda",
+      "texto_reemplazo"
     ],
     "title": "buscar_reemplazar_excelArguments",
     "type": "object"

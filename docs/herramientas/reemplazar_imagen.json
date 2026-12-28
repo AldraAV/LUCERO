@@ -3,15 +3,7 @@
   "name": "reemplazar_imagen",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
-      },
-      "new_image_path": {
-        "title": "New Image Path",
-        "type": "string"
-      },
-      "output_path": {
+      "destino_zip": {
         "anyOf": [
           {
             "type": "string"
@@ -21,9 +13,9 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
+        "title": "Destino Zip"
       },
-      "r_id": {
+      "id_relacion": {
         "anyOf": [
           {
             "type": "string"
@@ -32,9 +24,17 @@
             "type": "null"
           }
         ],
-        "title": "R Id"
+        "title": "Id Relacion"
       },
-      "zip_target": {
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
+      },
+      "ruta_imagen_nueva": {
+        "title": "Ruta Imagen Nueva",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -44,13 +44,13 @@
           }
         ],
         "default": null,
-        "title": "Zip Target"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "docx_path",
-      "r_id",
-      "new_image_path"
+      "ruta_docx",
+      "id_relacion",
+      "ruta_imagen_nueva"
     ],
     "title": "reemplazar_imagenArguments",
     "type": "object"

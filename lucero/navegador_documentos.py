@@ -62,9 +62,9 @@ def extraer_texto_plano_documento(ruta: Path) -> str:
         return "\n".join(bloques)
 
     if sufijo == ".pptx":
-        from .motor_pptx import MotorPptx as PptxSurgeon
+        from .motor_pptx import MotorPptx
 
-        cirujano = PptxSurgeon(str(ruta))
+        cirujano = MotorPptx(str(ruta))
         diapositivas = cirujano.inspeccionar_diapositivas()
         lineas_pptx: list[str] = []
         for diap in diapositivas:
@@ -143,9 +143,9 @@ def obtener_esquema_documento(
         }
 
     if sufijo == ".pptx":
-        from .motor_pptx import MotorPptx as PptxSurgeon
+        from .motor_pptx import MotorPptx
 
-        cirujano = PptxSurgeon(str(ruta))
+        cirujano = MotorPptx(str(ruta))
         diapositivas = cirujano.inspeccionar_diapositivas()
         for diap in diapositivas[:max_elementos]:
             textos = [
@@ -168,9 +168,9 @@ def obtener_esquema_documento(
         }
 
     if sufijo in {".xlsx", ".xlsm"}:
-        from .motor_xlsx import MotorXlsx as ExcelSurgeon
+        from .motor_xlsx import MotorXlsx
 
-        hojas = ExcelSurgeon.inspect_sheets(str(ruta))
+        hojas = MotorXlsx.inspeccionar_hojas_archivo(str(ruta))
         if isinstance(hojas, dict) and "hojas" in hojas:
             lista_hojas = hojas["hojas"][:max_elementos]
         elif isinstance(hojas, list):

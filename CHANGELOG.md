@@ -1,5 +1,18 @@
 # Historial de cambios (CHANGELOG)
 
+## [2.0.0] — 2026-12-20
+
+### Cambios incompatibles
+- **Parametros de herramientas en espanol:** los 94 parametros heredados en ingles de las 61 herramientas MCP fueron renombrados a `snake_case` en espanol (`ruta_docx`, `ruta_salida`, `nombre_hoja`, `rango_celdas`, `simulacion`, etc.). Consulta la tabla completa en [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md).
+- **Retiro de los 51 alias `[OBSOLETO]`:** eliminados `ALIAS_HERRAMIENTAS_OBSOLETAS`, `_registrar_alias_compatibilidad`, `LUCERO_SIN_ALIAS_LEGADOS` y `docs/herramientas/alias_obsoletos.json`. El servidor expone exactamente **61 herramientas** en espanol.
+- **Retiro del comando `aldradoc`:** el unico punto de entrada CLI es `lucero` (`lucero.servidor:ejecutar_servidor`).
+- **Renombre de modulos internos en `lucero/documentos_mcp/`:** `api/main.py` -> `api/principal.py`, `api/routes/execute.py` -> `api/rutas/ejecutar.py`, `core/executor.py` -> `nucleo/ejecutor.py`, `core/tools.py` -> `nucleo/registro_herramientas.py` e `integrations/encryption.py` -> `integraciones/cifrado.py`.
+- **Renombre de clases, funciones y registros internos:** `MotorDocx`, `MotorXlsx`, `MotorPptx`, `EjecutorHerramientas`, `HerramientaBase`, `CifradorAES256`, `obtener_registro`, `CATALOGO_PLANTILLAS` y eventos de log estructurado completamente en espanol.
+
+### Documentacion y calidad
+- Agregada guia de migracion completa [`docs/MIGRACION_2_0.md`](docs/MIGRACION_2_0.md) e inventario [`docs/INVENTARIO_INGLES.md`](docs/INVENTARIO_INGLES.md).
+- Esquemas JSON en `docs/herramientas/` regenerados y verificados en CI para las 61 herramientas sin alias legados.
+
 ## [1.1.0] — 2026-12-19
 
 ### Seguridad y portabilidad (Prioridad 0)

@@ -3,26 +3,17 @@
   "name": "inspeccionar_arbol_xml",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
-        "type": "string"
+      "desplazamiento": {
+        "default": 0,
+        "title": "Desplazamiento",
+        "type": "integer"
       },
-      "lightweight": {
+      "es_ligero": {
         "default": false,
-        "title": "Lightweight",
+        "title": "Es Ligero",
         "type": "boolean"
       },
-      "max_paragraphs": {
-        "default": 100,
-        "title": "Max Paragraphs",
-        "type": "integer"
-      },
-      "offset": {
-        "default": 0,
-        "title": "Offset",
-        "type": "integer"
-      },
-      "style_filter": {
+      "filtro_estilo": {
         "anyOf": [
           {
             "type": "string"
@@ -32,11 +23,20 @@
           }
         ],
         "default": null,
-        "title": "Style Filter"
+        "title": "Filtro Estilo"
+      },
+      "max_parrafos": {
+        "default": 100,
+        "title": "Max Parrafos",
+        "type": "integer"
+      },
+      "ruta_docx": {
+        "title": "Ruta Docx",
+        "type": "string"
       }
     },
     "required": [
-      "docx_path"
+      "ruta_docx"
     ],
     "title": "inspeccionar_arbol_xmlArguments",
     "type": "object"

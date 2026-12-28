@@ -1,5 +1,5 @@
 """
-tests/test_xlsx_surgeon.py — Pruebas unitarias completas para XlsxSurgeon.
+tests/test_xlsx_surgeon.py — Pruebas unitarias completas para MotorXlsx.
 Valida inspeccion, cirugia atomica de celdas con preservacion de estilos,
 inyeccion de tablas estructuradas y busqueda/reemplazo quirurgico.
 """
@@ -17,14 +17,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from lucero.motor_xlsx import (
     ErrorCeldaInvalida,
     ErrorHojaNoEncontrada,
-    XlsxSurgeon,
+    MotorXlsx,
 )
 from lucero.servidor import (
-    inspect_excel_cells,
-    inspect_excel_sheets,
-    surgical_inject_excel_table,
-    surgical_replace_excel_cell,
-    surgical_search_replace_excel,
+    buscar_reemplazar_excel,
+    inspeccionar_celdas_excel,
+    inspeccionar_hojas_excel,
+    inyectar_tabla_excel,
+    reemplazar_celda_excel,
 )
 
 
@@ -93,9 +93,9 @@ def libro_temporal(tmp_path: Path) -> Path:
     return ruta_archivo
 
 
-def test_inspeccionar_hojas(libro_temporal: Path) -> None:
+def prueba_inspeccionar_hojas(libro_temporal: Path) -> None:
     """Debe listar correctamente las hojas y sus metadatos."""
-    with XlsxSurgeon(libro_temporal, solo_lectura=True) as cirujano:
+    with MotorXlsx(libro_temporal, solo_lectura=True) as cirujano:
         hojas = cirujano.inspeccionar_hojas()
 
     assert len(hojas) == 2
@@ -108,9 +108,9 @@ def test_inspeccionar_hojas(libro_temporal: Path) -> None:
     assert hoja_finanzas["max_columnas"] >= 3
 
 
-def test_inspeccionar_celdas(libro_temporal: Path) -> None:
+def prueba_inspeccionar_celdas(libro_temporal: Path) -> None:
     """Debe extraer detalles de celda, formulas y estilos."""
-    with XlsxSurgeon(libro_temporal, solo_lectura=True) as cirujano:
+    with MotorXlsx(libro_temporal, solo_lectura=True) as cirujano:
         resultado = cirujano.inspeccionar_celdas(nombre_hoja="Finanzas", rango_celdas="B2")
 
     assert resultado["total_celdas"] == 1
@@ -122,9 +122,9 @@ def test_inspeccionar_celdas(libro_temporal: Path) -> None:
     assert celda["estilo"]["fuente"]["negrita"] is True
 
 
-def test_reemplazar_celda_quirurgica_preserva_estilo(libro_temporal: Path) -> None:
+def prueba_reemplazar_celda_quirurgica_preserva_estilo(libro_temporal: Path) -> None:
     """Debe modificar el valor de la celda conservando intacto su estilo."""
-    with XlsxSurgeon(libro_temporal) as cirujano:
+    with MotorXlsx(libro_temporal) as cirujano:
         informe = cirujano.reemplazar_celda_quirurgica(
             nombre_hoja="Finanzas",
             coordenada="B2",
@@ -138,7 +138,7 @@ def test_reemplazar_celda_quirurgica_preserva_estilo(libro_temporal: Path) -> No
     assert ruta_salida.exists()
 
     # Recargar y verificar que el estilo no sufrio corrupcion
-    with XlsxSurgeon(ruta_salida, solo_lectura=True) as cirujano_reabierto:
+    with MotorXlsx(ruta_salida, solo_lectura=True) as cirujano_reabierto:
         celda_mod = cirujano_reabierto.inspeccionar_celdas(nombre_hoja="Finanzas", rango_celdas="B2")["celdas"][0]
     assert celda_mod["valor"] == "3500"
     assert celda_mod["estilo"]["formato_numero"] == "$#,##0.00"
@@ -146,9 +146,9 @@ def test_reemplazar_celda_quirurgica_preserva_estilo(libro_temporal: Path) -> No
     assert celda_mod["estilo"]["fuente"]["negrita"] is True
 
 
-def test_reemplazar_celda_con_formula(libro_temporal: Path) -> None:
+def prueba_reemplazar_celda_con_formula(libro_temporal: Path) -> None:
     """Debe permitir inyectar o modificar formulas."""
-    with XlsxSurgeon(libro_temporal) as cirujano:
+    with MotorXlsx(libro_temporal) as cirujano:
         informe = cirujano.reemplazar_celda_quirurgica(
             nombre_hoja="Finanzas",
             coordenada="B5",
@@ -159,16 +159,16 @@ def test_reemplazar_celda_con_formula(libro_temporal: Path) -> None:
 
     assert informe["valor_nuevo"] == "=SUM(B2:B3)"
 
-    with XlsxSurgeon(ruta_guardada, solo_lectura=True) as cirujano_verif:
+    with MotorXlsx(ruta_guardada, solo_lectura=True) as cirujano_verif:
         info_b5 = cirujano_verif.inspeccionar_celdas(nombre_hoja="Finanzas", rango_celdas="B5")["celdas"][0]
     assert info_b5["es_formula"] is True
     assert info_b5["valor"] == "=SUM(B2:B3)"
 
 
-def test_inyectar_tabla_quirurgica(tmp_path: Path) -> None:
+def prueba_inyectar_tabla_quirurgica(tmp_path: Path) -> None:
     """Debe inyectar tablas completas con formato sobrio de forma limpia."""
     archivo_nuevo = tmp_path / "tabla_inyectada.xlsx"
-    with XlsxSurgeon() as cirujano:  # Nuevo en memoria
+    with MotorXlsx() as cirujano:  # Nuevo en memoria
         encabezados = ["ID", "Producto", "Cantidad", "Precio Unitario"]
         filas = [
             ["P-001", "Sensor Optico", 10, 45.50],
@@ -192,15 +192,15 @@ def test_inyectar_tabla_quirurgica(tmp_path: Path) -> None:
     assert ruta_guardada.exists()
 
     # Verificar lectura
-    with XlsxSurgeon(ruta_guardada) as cirujano_lectura:
+    with MotorXlsx(ruta_guardada) as cirujano_lectura:
         hojas = cirujano_lectura.inspeccionar_hojas()
     assert hojas[0]["total_tablas"] == 1
     assert "InventarioSensores" in hojas[0]["nombres_tablas"]
 
 
-def test_buscar_y_reemplazar(libro_temporal: Path) -> None:
+def prueba_buscar_y_reemplazar(libro_temporal: Path) -> None:
     """Debe reemplazar texto respetando la integridad de todas las celdas."""
-    with XlsxSurgeon(libro_temporal) as cirujano:
+    with MotorXlsx(libro_temporal) as cirujano:
         res = cirujano.buscar_y_reemplazar(
             texto_buscar="Pagado",
             texto_reemplazo="Liquidado",
@@ -209,16 +209,16 @@ def test_buscar_y_reemplazar(libro_temporal: Path) -> None:
 
     assert res["total_reemplazos"] == 2
 
-    with XlsxSurgeon(ruta_salida, solo_lectura=True) as cirujano_revisado:
+    with MotorXlsx(ruta_salida, solo_lectura=True) as cirujano_revisado:
         c3 = cirujano_revisado.inspeccionar_celdas(nombre_hoja="Finanzas", rango_celdas="C2")["celdas"][0]
         c4 = cirujano_revisado.inspeccionar_celdas(nombre_hoja="Finanzas", rango_celdas="C4")["celdas"][0]
     assert c3["valor"] == "Liquidado"
     assert c4["valor"] == "Liquidado"
 
 
-def test_errores_esperados(libro_temporal: Path) -> None:
+def prueba_errores_esperados(libro_temporal: Path) -> None:
     """Debe lanzar excepciones semanticas descriptivas."""
-    with XlsxSurgeon(libro_temporal) as cirujano:
+    with MotorXlsx(libro_temporal) as cirujano:
         with pytest.raises(ErrorHojaNoEncontrada):
             cirujano.inspeccionar_celdas(nombre_hoja="HojaFantasma")
 
@@ -234,49 +234,49 @@ def test_errores_esperados(libro_temporal: Path) -> None:
 # PRUEBAS E2E DE HERRAMIENTAS MCP DE EXCEL (server.py)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_mcp_inspect_excel_sheets(libro_temporal: Path) -> None:
-    """Valida la herramienta MCP inspect_excel_sheets."""
-    res_raw = inspect_excel_sheets(str(libro_temporal))
+def prueba_mcp_inspect_excel_sheets(libro_temporal: Path) -> None:
+    """Valida la herramienta MCP inspeccionar_hojas_excel."""
+    res_raw = inspeccionar_hojas_excel(str(libro_temporal))
     assert "error:" not in res_raw.lower()
     assert "Finanzas" in res_raw
     assert "Metricas" in res_raw
     assert "total_hojas: 2" in res_raw
 
 
-def test_mcp_inspect_excel_cells(libro_temporal: Path) -> None:
-    """Valida la herramienta MCP inspect_excel_cells."""
-    res_raw = inspect_excel_cells(str(libro_temporal), sheet_name="Finanzas", cell_range="B2")
+def prueba_mcp_inspect_excel_cells(libro_temporal: Path) -> None:
+    """Valida la herramienta MCP inspeccionar_celdas_excel."""
+    res_raw = inspeccionar_celdas_excel(str(libro_temporal), nombre_hoja="Finanzas", rango_celdas="B2")
     assert "error:" not in res_raw.lower()
     assert "B2" in res_raw
     assert "1500" in res_raw
 
 
-def test_mcp_surgical_replace_excel_cell(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_replace_excel_cell."""
+def prueba_mcp_surgical_replace_excel_cell(libro_temporal: Path, tmp_path: Path) -> None:
+    """Valida la herramienta MCP reemplazar_celda_excel."""
     salida = tmp_path / "mcp_replace.xlsx"
-    res_raw = surgical_replace_excel_cell(
-        excel_path=str(libro_temporal),
-        coordinate="B2",
-        new_value="8888",
-        sheet_name="Finanzas",
-        output_path=str(salida),
+    res_raw = reemplazar_celda_excel(
+        ruta_excel=str(libro_temporal),
+        coordenada="B2",
+        valor_nuevo="8888",
+        nombre_hoja="Finanzas",
+        ruta_salida=str(salida),
     )
     assert "error:" not in res_raw.lower()
     assert "8888" in res_raw
     assert salida.exists()
 
 
-def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_inject_excel_table."""
+def prueba_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -> None:
+    """Valida la herramienta MCP inyectar_tabla_excel."""
     salida = tmp_path / "mcp_tabla.xlsx"
-    res_raw = surgical_inject_excel_table(
-        excel_path=str(libro_temporal),
-        start_cell="A10",
-        headers=["Codigo", "Descripcion"],
-        rows=[["C1", "Item Uno"], ["C2", "Item Dos"]],
-        sheet_name="Finanzas",
-        table_name="TablaMCP",
-        output_path=str(salida),
+    res_raw = inyectar_tabla_excel(
+        ruta_excel=str(libro_temporal),
+        celda_inicio="A10",
+        encabezados=["Codigo", "Descripcion"],
+        filas=[["C1", "Item Uno"], ["C2", "Item Dos"]],
+        nombre_hoja="Finanzas",
+        nombre_tabla="TablaMCP",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res_raw)
     assert "error" not in datos
@@ -289,14 +289,14 @@ def test_mcp_surgical_inject_excel_table(libro_temporal: Path, tmp_path: Path) -
     assert salida.exists()
 
 
-def test_mcp_surgical_search_replace_excel(libro_temporal: Path, tmp_path: Path) -> None:
-    """Valida la herramienta MCP surgical_search_replace_excel."""
+def prueba_mcp_surgical_search_replace_excel(libro_temporal: Path, tmp_path: Path) -> None:
+    """Valida la herramienta MCP buscar_reemplazar_excel."""
     salida = tmp_path / "mcp_buscar_reemplazar.xlsx"
-    res_raw = surgical_search_replace_excel(
-        excel_path=str(libro_temporal),
-        search_text="Pagado",
-        replace_text="Facturado",
-        output_path=str(salida),
+    res_raw = buscar_reemplazar_excel(
+        ruta_excel=str(libro_temporal),
+        texto_busqueda="Pagado",
+        texto_reemplazo="Facturado",
+        ruta_salida=str(salida),
     )
     datos = json.loads(res_raw)
     assert "error" not in datos

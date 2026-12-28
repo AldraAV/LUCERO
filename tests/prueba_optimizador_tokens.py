@@ -25,20 +25,20 @@ from lucero.optimizador_tokens import (
     serializar_toon,
 )
 from lucero.servidor import (
-    batch_normalize_styles,
-    edit_section_layout,
-    get_document_outline,
-    inspect_xml_tree,
-    pptx_inspect_slides,
-    pptx_surgical_replace,
-    pro_read_document,
-    search_in_doc,
-    surgical_replace,
+    buscar_en_documento,
+    editar_diseno_seccion,
+    inspeccionar_arbol_xml,
+    leer_documento,
+    normalizar_estilos_lote,
+    obtener_esquema_documento,
+    pptx_inspeccionar_diapositivas,
+    pptx_reemplazar_texto,
+    reemplazar_texto,
 )
 from tests.prueba_motor_docx import _crear_docx_sintetico
 
 
-def test_serializar_respuesta_compacta_trunca_a_8000() -> None:
+def prueba_serializar_respuesta_compacta_trunca_a_8000() -> None:
     datos_grandes = {"texto": "A" * 12000}
     salida = serializar_respuesta_compacta(datos_grandes)
     assert len(salida) <= LIMITE_CARACTERES_RESPUESTA
@@ -48,13 +48,13 @@ def test_serializar_respuesta_compacta_trunca_a_8000() -> None:
     assert "nota_paginacion" in parsed
 
 
-def test_serializar_respuesta_compacta_sin_indentacion() -> None:
+def prueba_serializar_respuesta_compacta_sin_indentacion() -> None:
     salida = serializar_respuesta_compacta({"a": 1, "b": [2, 3]})
     assert "\n" not in salida
     assert salida == '{"a":1,"b":[2,3]}'
 
 
-def test_paginar_lista_y_errores() -> None:
+def prueba_paginar_lista_y_errores() -> None:
     res = paginar_lista([10, 20, 30, 40, 50], inicio=1, limite=2)
     assert res["elementos"] == [20, 30]
     assert res["hay_mas"] is True
@@ -66,7 +66,7 @@ def test_paginar_lista_y_errores() -> None:
         paginar_lista([1], inicio=0, limite=0)
 
 
-def test_extraer_rango_y_buscar_contexto() -> None:
+def prueba_extraer_rango_y_buscar_contexto() -> None:
     texto = "\n".join(f"Linea numero {i}" for i in range(1, 21))
     rango = extraer_rango_lineas(texto, linea_inicio=5, linea_fin=7)
     assert "5: Linea numero 5" in rango["contenido"]
@@ -81,13 +81,13 @@ def test_extraer_rango_y_buscar_contexto() -> None:
     assert "11: Linea numero 11" in frag
 
 
-def test_generar_diff_compacto() -> None:
+def prueba_generar_diff_compacto() -> None:
     diff = generar_diff_compacto("valor antiguo", "valor nuevo", etiqueta="doc.docx")
     assert "-valor antiguo" in diff
     assert "+valor nuevo" in diff
 
 
-def test_serializar_toon_ahorro_y_truncamiento() -> None:
+def prueba_serializar_toon_ahorro_y_truncamiento() -> None:
     filas = [
         {"index": i, "paraId": f"P{i:03d}", "style": "Normal", "text": f"Parrafo {i}"}
         for i in range(30)
@@ -104,35 +104,35 @@ def test_serializar_toon_ahorro_y_truncamiento() -> None:
     assert "truncado: true" in toon_trunc
 
 
-def test_outline_y_search_en_txt(tmp_path: Path) -> None:
+def prueba_outline_y_search_en_txt(tmp_path: Path) -> None:
     archivo = tmp_path / "notas.txt"
     archivo.write_text(
         "# Introduccion\nTexto inicial.\nDetalle extra.\n# Metodologia\nUso de agua pura.\nCierre.\n",
         encoding="utf-8",
     )
-    res_outline = get_document_outline(str(archivo))
+    res_outline = obtener_esquema_documento(str(archivo))
     assert "formato: .txt" in res_outline
     assert "elementos[2]{linea,titulo}:" in res_outline
 
-    res_search = json.loads(search_in_doc(str(archivo), query="agua pura", context_lines=1))
+    res_search = json.loads(buscar_en_documento(str(archivo), consulta="agua pura", lineas_contexto=1))
     assert res_search["total_coincidencias_mostradas"] == 1
     assert "5: Uso de agua pura." in res_search["coincidencias"][0]["fragmento"]
 
 
-def test_outline_y_search_en_docx(tmp_path: Path) -> None:
+def prueba_outline_y_search_en_docx(tmp_path: Path) -> None:
     docx_path = tmp_path / "prueba.docx"
     _crear_docx_sintetico(docx_path)
 
-    res_light = inspect_xml_tree(str(docx_path), max_paragraphs=2, offset=0, lightweight=True)
+    res_light = inspeccionar_arbol_xml(str(docx_path), max_parrafos=2, desplazamiento=0, es_ligero=True)
     assert "offset: 0" in res_light
     assert "paragraphs[2]{index,paraId,style,text}:" in res_light
     assert "runs" not in res_light
 
     res_rep = json.loads(
-        surgical_replace(
-            docx_path=str(docx_path),
-            target_text="Etiqueta en negrita:",
-            replacement_text="Etiqueta Editada:",
+        reemplazar_texto(
+            ruta_docx=str(docx_path),
+            texto_objetivo="Etiqueta en negrita:",
+            texto_reemplazo="Etiqueta Editada:",
         )
     )
     assert res_rep["success"] is True
@@ -140,7 +140,7 @@ def test_outline_y_search_en_docx(tmp_path: Path) -> None:
     assert "+Etiqueta Editada:" in res_rep["diff"]
 
 
-def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
+def prueba_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[1])
     slide.shapes.title.text = "Titulo Diapositiva 1"
@@ -148,25 +148,25 @@ def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     pptx_path = tmp_path / "demo.pptx"
     prs.save(str(pptx_path))
 
-    res_outline = get_document_outline(str(pptx_path))
+    res_outline = obtener_esquema_documento(str(pptx_path))
     assert "total_diapositivas: 1" in res_outline
     assert "Titulo Diapositiva 1" in res_outline
 
-    res_insp = pptx_inspect_slides(str(pptx_path), offset=0, limit=1)
+    res_insp = pptx_inspeccionar_diapositivas(str(pptx_path), desplazamiento=0, limite=1)
     assert "total_diapositivas: 1" in res_insp
 
     res_rep = json.loads(
-        pptx_surgical_replace(
-            pptx_path=str(pptx_path),
-            search_text="Contenido original",
-            replace_text="Contenido optimizado",
+        pptx_reemplazar_texto(
+            ruta_pptx=str(pptx_path),
+            texto_busqueda="Contenido original",
+            texto_reemplazo="Contenido optimizado",
         )
     )
     assert res_rep["exito"] is True
     assert "+Contenido optimizado" in res_rep["diff"]
 
 
-def test_outline_en_xlsx(tmp_path: Path) -> None:
+def prueba_outline_en_xlsx(tmp_path: Path) -> None:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Resumen"
@@ -178,33 +178,33 @@ def test_outline_en_xlsx(tmp_path: Path) -> None:
     wb.save(str(xlsx_path))
     wb.close()
 
-    res_outline = get_document_outline(str(xlsx_path))
+    res_outline = obtener_esquema_documento(str(xlsx_path))
     assert "formato: .xlsx" in res_outline
 
-    res_search = json.loads(search_in_doc(str(xlsx_path), query="Eficiencia"))
+    res_search = json.loads(buscar_en_documento(str(xlsx_path), consulta="Eficiencia"))
     assert res_search["total_coincidencias_mostradas"] == 1
 
 
 @pytest.mark.asyncio
-async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
+async def prueba_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
     txt_path = tmp_path / "largo.txt"
     txt_path.write_text("\n".join(f"Linea {i}" for i in range(1, 51)), encoding="utf-8")
 
     res_rango = json.loads(
-        await pro_read_document(str(txt_path), start_line=10, end_line=12)
+        await leer_documento(str(txt_path), linea_inicio=10, linea_fin=12)
     )
     assert res_rango["success"] is True
     assert "10: Linea 10" in res_rango["data"]["contenido"]
     assert "13: Linea 13" not in res_rango["data"]["contenido"]
 
     res_busq = json.loads(
-        await pro_read_document(str(txt_path), search_query="Linea 25")
+        await leer_documento(str(txt_path), consulta_busqueda="Linea 25")
     )
     assert res_busq["success"] is True
     assert res_busq["data"]["total_coincidencias_mostradas"] == 1
 
 
-def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
+def prueba_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     import zipfile
 
     from docx import Document as DocxDoc
@@ -218,25 +218,25 @@ def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     doc.add_paragraph("Segundo parrafo de prueba.")
     doc.save(str(docx_path))
 
-    res_layout = edit_section_layout(
-        file_path=str(docx_path),
-        margins_twips={"top": 1440, "bottom": 1440, "left": 1440, "right": 1440},
-        page_size_twips={"w": 12240, "h": 15840},
-        enforce_apa_page_number=True,
+    res_layout = editar_diseno_seccion(
+        ruta_archivo=str(docx_path),
+        margenes_twips={"top": 1440, "bottom": 1440, "left": 1440, "right": 1440},
+        tamano_pagina_twips={"w": 12240, "h": 15840},
+        es_numeracion_apa=True,
     )
     assert res_layout.startswith("OK:")
     assert "1 secciones" in res_layout
     assert "1 encabezados" in res_layout
 
-    res_styles = batch_normalize_styles(
-        file_path=str(docx_path),
-        target_xpath="//w:body/w:p",
-        update_doc_defaults=True,
-        set_font="Times New Roman",
-        set_size_half_pts=24,
-        set_align="left",
-        set_line_spacing=480,
-        set_space_after=0,
+    res_styles = normalizar_estilos_lote(
+        ruta_archivo=str(docx_path),
+        xpath_objetivo="//w:body/w:p",
+        es_actualizar_predeterminados=True,
+        nombre_fuente="Times New Roman",
+        tamano_medios_puntos=24,
+        alineacion="left",
+        interlineado=480,
+        espacio_posterior=0,
     )
     assert res_styles.startswith("OK:")
     assert "nodos actualizados" in res_styles

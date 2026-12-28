@@ -3,15 +3,19 @@
   "name": "inyectar_imagen",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
+      "expresion_xpath": {
+        "title": "Expresion Xpath",
         "type": "string"
       },
-      "new_image_path": {
-        "title": "New Image Path",
+      "ruta_docx": {
+        "title": "Ruta Docx",
         "type": "string"
       },
-      "output_path": {
+      "ruta_imagen_nueva": {
+        "title": "Ruta Imagen Nueva",
+        "type": "string"
+      },
+      "ruta_salida": {
         "anyOf": [
           {
             "type": "string"
@@ -21,17 +25,13 @@
           }
         ],
         "default": null,
-        "title": "Output Path"
-      },
-      "xpath_expr": {
-        "title": "Xpath Expr",
-        "type": "string"
+        "title": "Ruta Salida"
       }
     },
     "required": [
-      "docx_path",
-      "xpath_expr",
-      "new_image_path"
+      "ruta_docx",
+      "expresion_xpath",
+      "ruta_imagen_nueva"
     ],
     "title": "inyectar_imagenArguments",
     "type": "object"

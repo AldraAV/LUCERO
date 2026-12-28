@@ -3,18 +3,18 @@
   "name": "ejecutar_xpath",
   "parameters": {
     "properties": {
-      "docx_path": {
-        "title": "Docx Path",
+      "expresion_xpath": {
+        "title": "Expresion Xpath",
         "type": "string"
       },
-      "xpath_expr": {
-        "title": "Xpath Expr",
+      "ruta_docx": {
+        "title": "Ruta Docx",
         "type": "string"
       }
     },
     "required": [
-      "docx_path",
-      "xpath_expr"
+      "ruta_docx",
+      "expresion_xpath"
     ],
     "title": "ejecutar_xpathArguments",
     "type": "object"
