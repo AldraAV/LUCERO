@@ -212,9 +212,9 @@ class MotorDocx:
 
     def reemplazar_quirurgico(
         self,
-        target_text: str,
-        replacement_text: str,
-        occurrence: int = 1,
+        texto_objetivo: str,
+        texto_reemplazo: str,
+        ocurrencia: int = 1,
     ) -> dict[str, Any]:
         """
         Localiza 'target_text' dentro de runs <w:t> y lo reemplaza
@@ -226,9 +226,9 @@ class MotorDocx:
         occurrence: qué aparición reemplazar (1 = primera, 2 = segunda, -1 = todas).
         """
         registro.info("reemplazar_quirurgico: %r -> %r (occurrence=%d)",
-                 target_text, replacement_text, occurrence)
+                 texto_objetivo, texto_reemplazo, ocurrencia)
 
-        if not isinstance(target_text, str) or target_text == "":
+        if not isinstance(texto_objetivo, str) or texto_objetivo == "":
             raise ValueError("El texto objetivo (target_text) no puede estar vacio.")
 
         body = self.tree.find(qn("w", "body"))
@@ -252,7 +252,7 @@ class MotorDocx:
                 if r.find(qn("w", "t")) is not None
             )
 
-            if target_text not in para_text:
+            if texto_objetivo not in para_text:
                 continue
 
             # Mapear rangos de caracteres de cada run
@@ -268,10 +268,10 @@ class MotorDocx:
             # Buscar todas las posiciones de target_text en el texto del párrafo
             pos = 0
             while True:
-                idx_hallado = para_text.find(target_text, pos)
+                idx_hallado = para_text.find(texto_objetivo, pos)
                 if idx_hallado == -1:
                     break
-                idx_fin = idx_hallado + len(target_text)
+                idx_fin = idx_hallado + len(texto_objetivo)
 
                 # Verificar si cae dentro de un único run
                 en_run_unico = False
@@ -297,17 +297,17 @@ class MotorDocx:
                         "runs": runs,
                     })
 
-                pos = idx_hallado + len(target_text)
+                pos = idx_hallado + len(texto_objetivo)
 
         count_found = len(coincidencias)
         count_replaced = 0
 
         # 2. Determinar cuáles coincidencias reemplazar
         indices_a_reemplazar: list[int] = []
-        if occurrence == -1:
+        if ocurrencia == -1:
             indices_a_reemplazar = list(range(count_found))
-        elif 1 <= occurrence <= count_found:
-            indices_a_reemplazar = [occurrence - 1]
+        elif 1 <= ocurrencia <= count_found:
+            indices_a_reemplazar = [ocurrencia - 1]
 
         # 3. Aplicar reemplazos de mayor a menor para evitar corrimientos
         for idx in sorted(indices_a_reemplazar, reverse=True):
@@ -315,21 +315,21 @@ class MotorDocx:
             if m["tipo"] == "single":
                 t_el = m["t_el"]
                 txt_actual = t_el.text or ""
-                nuevo_txt = txt_actual[:m["local_ini"]] + replacement_text + txt_actual[m["local_fin"]:]
+                nuevo_txt = txt_actual[:m["local_ini"]] + texto_reemplazo + txt_actual[m["local_fin"]:]
                 t_el.text = nuevo_txt
                 if nuevo_txt.strip() != nuevo_txt:
                     t_el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
                 count_replaced += 1
                 self._dirty = True
             elif m["tipo"] == "multi":
-                reemplazado = self._reemplazar_fragmentado(m["runs"], target_text, replacement_text)
+                reemplazado = self._reemplazar_fragmentado(m["runs"], texto_objetivo, texto_reemplazo)
                 if reemplazado:
                     count_replaced += 1
                     self._dirty = True
 
         result = {
-            "target": target_text,
-            "replacement": replacement_text,
+            "target": texto_objetivo,
+            "replacement": texto_reemplazo,
             "occurrences_found": count_found,
             "occurrences_replaced": count_replaced,
             "dirty": self._dirty,
@@ -457,9 +457,9 @@ class MotorDocx:
                         "error": f"El campo 'objetivo' es obligatorio y no puede estar vacio en la operacion {idx + 1}.",
                     }
                 res = self.reemplazar_quirurgico(
-                    target_text=objetivo,
-                    replacement_text=reemplazo,
-                    occurrence=ocurrencia,
+                    texto_objetivo=objetivo,
+                    texto_reemplazo=reemplazo,
+                    ocurrencia=ocurrencia,
                 )
                 if res.get("occurrences_replaced", 0) == 0:
                     self._tree = arbol_respaldo
@@ -645,23 +645,23 @@ class MotorDocx:
 
     def insertar_tabla_apa(
         self,
-        anchor_text: str,
-        headers: list[str],
-        rows: list[list[str]],
-        position: str = "after",
-        caption: str | None = None,
-        note: str | None = None,
-        font_size: int = 9,
+        texto_ancla: str,
+        encabezados: list[str],
+        filas: list[list[str]],
+        posicion: str = "after",
+        pie_figura: str | None = None,
+        nota: str | None = None,
+        tamano_fuente: int = 9,
     ) -> dict[str, Any]:
         """Inserta una tabla APA 7 (tres líneas horizontales, sin mallas) tras el ancla."""
-        ancla = self._ubicar_parrafo(anchor_text)
+        ancla = self._ubicar_parrafo(texto_ancla)
         if ancla is None:
-            return {"success": False, "error": f"Ancla {anchor_text!r} no encontrada"}
+            return {"success": False, "error": f"Ancla {texto_ancla!r} no encontrada"}
 
-        ncols = len(headers)
+        ncols = len(encabezados)
         if ncols == 0:
             return {"success": False, "error": "La tabla requiere al menos una columna."}
-        for fila in rows:
+        for fila in filas:
             if len(fila) != ncols:
                 return {"success": False, "error": "Todas las filas deben tener el mismo número de columnas."}
 
@@ -716,7 +716,7 @@ class MotorDocx:
                 jc = etree.SubElement(pPr, qn("w", "jc"))
                 jc.set(qn("w", "val"), "center")
             r = etree.SubElement(p, qn("w", "r"))
-            _texto_run(r, str(texto), negrita, False, font_size)
+            _texto_run(r, str(texto), negrita, False, tamano_fuente)
             return tc
 
         tbl = etree.Element(qn("w", "tbl"))
@@ -745,21 +745,21 @@ class MotorDocx:
         tr = etree.SubElement(tbl, qn("w", "tr"))
         trPr = etree.SubElement(tr, qn("w", "trPr"))
         etree.SubElement(trPr, qn("w", "tblHeader"))
-        for encabezado in headers:
+        for encabezado in encabezados:
             tr.append(_celda(encabezado, negrita=True, centro=True))
-        for fila in rows:
+        for fila in filas:
             tr = etree.SubElement(tbl, qn("w", "tr"))
             for valor in fila:
                 tr.append(_celda(valor))
 
         elementos: list[Any] = []
-        if caption:
-            elementos.append(_parrafo(caption, negrita=True, size_pt=11))
+        if pie_figura:
+            elementos.append(_parrafo(pie_figura, negrita=True, size_pt=11))
         elementos.append(tbl)
-        if note:
-            elementos.append(_parrafo(note, cursiva=True, size_pt=9, despues=120))
+        if nota:
+            elementos.append(_parrafo(nota, cursiva=True, size_pt=9, despues=120))
 
-        if position.lower() in ("antes", "before"):
+        if posicion.lower() in ("antes", "before"):
             for el in reversed(elementos):
                 ancla.addprevious(el)
         else:
@@ -767,8 +767,8 @@ class MotorDocx:
                 ancla.addnext(el)
 
         self._dirty = True
-        return {"success": True, "tabla_insertada": True, "filas": len(rows) + 1,
-                "columnas": ncols, "ancla": anchor_text}
+        return {"success": True, "tabla_insertada": True, "filas": len(filas) + 1,
+                "columnas": ncols, "ancla": texto_ancla}
 
     # ── Inserción de Bloques Estructurados ────────────────────────────────────
 
@@ -1451,9 +1451,9 @@ class MotorDocx:
 
     def insertar_bloques(
         self,
-        anchor_text: str,
+        texto_ancla: str,
         bloques: list[dict[str, Any]],
-        position: str = "after",
+        posicion: str = "after",
     ) -> dict[str, Any]:
         """
         Inserta una secuencia de bloques (títulos, párrafos, viñetas, referencias,
@@ -1466,17 +1466,17 @@ class MotorDocx:
 
         ancla = None
         for el in body:
-            if el.tag == qn("w", "p") and anchor_text in self._texto_de_nodo(el):
+            if el.tag == qn("w", "p") and texto_ancla in self._texto_de_nodo(el):
                 ancla = el
                 break
         if ancla is None:
-            return {"exito": False, "error": f"Ancla {anchor_text!r} no encontrada en el cuerpo"}
+            return {"exito": False, "error": f"Ancla {texto_ancla!r} no encontrada en el cuerpo"}
 
         elementos = [self._crear_parrafo_bloque(b) for b in bloques]
         if not elementos:
             return {"exito": False, "error": "La lista de bloques está vacía"}
 
-        if position.lower() in ("antes", "before"):
+        if posicion.lower() in ("antes", "before"):
             for el in elementos:
                 ancla.addprevious(el)
         else:
@@ -1486,7 +1486,7 @@ class MotorDocx:
                 cursor = el
 
         self._dirty = True
-        return {"exito": True, "bloques_insertados": len(elementos), "ancla": anchor_text}
+        return {"exito": True, "bloques_insertados": len(elementos), "ancla": texto_ancla}
 
     def editar_titulos(self, cambios: list[dict[str, Any]]) -> dict[str, Any]:
         """
@@ -1952,11 +1952,11 @@ class MotorDocx:
 
     # ── Inyección de estructura APA ───────────────────────────────────────────
 
-    def inject_apa_structure(
+    def inyectar_estructura_apa(
         self,
-        anchor_text: str,
-        nodes: list[etree._Element],
-        position: str = "after",
+        texto_ancla: str,
+        nodos: list[etree._Element],
+        posicion: str = "after",
     ) -> dict[str, Any]:
         """
         Inyecta una lista de nodos XML (plantillas APA) antes o después del
@@ -1964,8 +1964,8 @@ class MotorDocx:
 
         position: 'before' | 'after' | 'replace'
         """
-        registro.info("inject_apa_structure: anchor=%r, %d nodos, position=%s",
-                 anchor_text, len(nodes), position)
+        registro.info("inyectar_estructura_apa: anchor=%r, %d nodos, position=%s",
+                 texto_ancla, len(nodos), posicion)
 
         body = self.tree.find(qn("w", "body"))
         if body is None:
@@ -1981,37 +1981,37 @@ class MotorDocx:
                 (t.text or "")
                 for t in child.iter(qn("w", "t"))
             )
-            if anchor_text in para_text:
+            if texto_ancla in para_text:
                 anchor_para = child
                 anchor_idx = idx
                 registro.debug("Anclaje encontrado en body[%d]: %r", idx, para_text[:80])
                 break
 
         if anchor_para is None:
-            msg = f"No se encontró ningún párrafo con el texto: {anchor_text!r}"
+            msg = f"No se encontró ningún párrafo con el texto: {texto_ancla!r}"
             registro.error(msg)
             return {"success": False, "error": msg}
 
         # Inyectar nodos en el orden correcto
-        if position == "after":
-            for offset, node in enumerate(nodes):
+        if posicion == "after":
+            for offset, node in enumerate(nodos):
                 body.insert(anchor_idx + 1 + offset, copy.deepcopy(node))
-        elif position == "before":
-            for offset, node in enumerate(nodes):
+        elif posicion == "before":
+            for offset, node in enumerate(nodos):
                 body.insert(anchor_idx + offset, copy.deepcopy(node))
-        elif position == "replace":
+        elif posicion == "replace":
             body.remove(anchor_para)
-            for offset, node in enumerate(nodes):
+            for offset, node in enumerate(nodos):
                 body.insert(anchor_idx + offset, copy.deepcopy(node))
         else:
-            raise ValueError(f"position inválido: {position!r}. Usa 'before', 'after' o 'replace'")
+            raise ValueError(f"posicion invalida: {posicion!r}. Usa 'before', 'after' o 'replace'")
 
         self._dirty = True
         result = {
             "success":    True,
-            "anchor":     anchor_text,
-            "position":   position,
-            "nodes_injected": len(nodes),
+            "anchor":     texto_ancla,
+            "position":   posicion,
+            "nodes_injected": len(nodos),
             "anchor_body_index": anchor_idx,
         }
         registro.info("Inyeccion completada: %s", result)

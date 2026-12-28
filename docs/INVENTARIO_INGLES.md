@@ -1,4 +1,6 @@
-# Inventario de Identificadores en Ingles — LUCERO v2.0.0 (Fase 1)
+# Inventario de Identificadores en Ingles — LUCERO v2.0.0 (Fase 1, historico)
+
+> **Documento historico:** esta fotografia fue generada en la Fase 1 antes de la migracion a **v2.0.0** y sirve unicamente como registro de auditoria del estado previo. Todos los parametros, modulos, clases, herramientas y pruebas ya fueron migrados a espanol en la rama `v2.0.0-espanol`. Consulta la guia vigente en [`docs/MIGRACION_2_0.md`](MIGRACION_2_0.md).
 
 - **Herramientas expuestas (sin alias legados):** 61
 - **Parametros totales evaluados:** 224 (82 nombres unicos en ingles)

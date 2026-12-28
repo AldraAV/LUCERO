@@ -63,4 +63,6 @@ warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = ["prueba_*.py", "test_*.py"]
+python_files = ["prueba_*.py"]
+python_classes = ["Prueba*"]
+python_functions = ["prueba_*"]

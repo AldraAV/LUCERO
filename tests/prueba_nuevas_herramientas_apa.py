@@ -100,7 +100,7 @@ def docx_academico(tmp_path: Path) -> Path:
     return _crear_docx_academico(tmp_path / "academico.docx", incluir_portada=False)
 
 
-def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp_path: Path) -> None:
+def prueba_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp_path: Path) -> None:
     salida = tmp_path / "con_tabla.docx"
     res_ins = json.loads(
         insertar_tabla_apa(
@@ -152,7 +152,7 @@ def test_insertar_tabla_apa_y_gestionar_tablas_atomico(docx_academico: Path, tmp
     assert "NO_DEBE_GUARDARSE" not in texto_post
 
 
-def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Path) -> None:
+def prueba_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Path) -> None:
     res_bloques = json.loads(
         insertar_bloques(
             ruta_docx=str(docx_academico),
@@ -184,7 +184,7 @@ def test_insertar_bloques_y_gestionar_bloques_con_ocurrencia(docx_academico: Pat
     assert "1.1 Contexto" in parrafos
 
 
-def test_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
+def prueba_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
     res_toc = json.loads(
         inyectar_tabla_contenido(
             ruta_docx=str(docx_academico),
@@ -219,7 +219,7 @@ def test_editar_titulos_y_reconstruir_indice(docx_academico: Path) -> None:
         assert "updateFields" in settings_bytes
 
 
-def test_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
+def prueba_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
     ruta = _crear_docx_academico(tmp_path / "evidencia.docx", incluir_portada=True)
     entradas = [["Introduccion", 1, 3], ["Conclusiones", 1, 4]]
 
@@ -258,7 +258,7 @@ def test_normalizar_evidencia_academica_idempotente(tmp_path: Path) -> None:
     assert textos.count("ÍNDICE") <= 1
 
 
-def test_ensamblar_y_exportar_markdown_default_path(tmp_path: Path) -> None:
+def prueba_ensamblar_y_exportar_markdown_default_path(tmp_path: Path) -> None:
     plantilla = _crear_docx_academico(tmp_path / "plantilla.docx", incluir_portada=True)
     portada = _crear_docx_academico(tmp_path / "portada.docx", incluir_portada=False)
     cuerpo = _crear_docx_academico(tmp_path / "cuerpo.docx", incluir_portada=False)
@@ -285,7 +285,7 @@ def test_ensamblar_y_exportar_markdown_default_path(tmp_path: Path) -> None:
     assert Path(res_md["output_path"]).exists()
 
 
-def test_humanizador_desactivado_por_defecto_y_cabecera_segura(
+def prueba_humanizador_desactivado_por_defecto_y_cabecera_segura(
     docx_academico: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("LUCERO_PERMITIR_API_EXTERNA", raising=False)

@@ -64,13 +64,13 @@ def xlsx_mcp(tmp_path: Path) -> Path:
 # PRUEBAS E2E DE HERRAMIENTAS DOCX MCP
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_e2e_inspect_xml_tree(docx_mcp: Path) -> None:
+def prueba_e2e_inspect_xml_tree(docx_mcp: Path) -> None:
     res = inspeccionar_arbol_xml(str(docx_mcp), max_parrafos=5)
     assert "error:" not in res.lower()
     assert "Etiqueta en negrita:" in res
 
 
-def test_e2e_list_apa_templates() -> None:
+def prueba_e2e_list_apa_templates() -> None:
     res = listar_plantillas_apa()
     assert "heading1" in res
     assert "body_paragraph" in res
@@ -130,7 +130,7 @@ def _parsear_toon_xpath(texto: str) -> dict[str, Any]:
     return datos
 
 
-def test_e2e_run_xpath(docx_mcp: Path) -> None:
+def prueba_e2e_run_xpath(docx_mcp: Path) -> None:
     res = ejecutar_xpath(str(docx_mcp), "//w:body//w:p")
     datos = _parsear_toon_xpath(res)
     assert "error" not in datos
@@ -143,7 +143,7 @@ def test_e2e_run_xpath(docx_mcp: Path) -> None:
     assert all("tag" in nodo and "text" in nodo and "attrs" in nodo for nodo in resultados)
 
 
-def test_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None:
+def prueba_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None:
     res_rep = reemplazar_texto(
         ruta_docx=str(docx_mcp),
         texto_objetivo="Etiqueta en negrita:",
@@ -159,7 +159,7 @@ def test_e2e_surgical_replace_and_commit(docx_mcp: Path, tmp_path: Path) -> None
     assert salida.stat().st_size > 0
 
 
-def test_e2e_surgical_style_edit(docx_mcp: Path) -> None:
+def prueba_e2e_surgical_style_edit(docx_mcp: Path) -> None:
     res = editar_estilo(
         ruta_docx=str(docx_mcp),
         expresion_xpath="(//w:body//w:p)[1]",
@@ -168,7 +168,7 @@ def test_e2e_surgical_style_edit(docx_mcp: Path) -> None:
     assert "error:" not in res.lower()
 
 
-def test_e2e_inject_apa_structure(docx_mcp: Path) -> None:
+def prueba_e2e_inject_apa_structure(docx_mcp: Path) -> None:
     res = inyectar_estructura_apa(
         ruta_docx=str(docx_mcp),
         texto_ancla="Etiqueta en negrita:",
@@ -181,7 +181,7 @@ def test_e2e_inject_apa_structure(docx_mcp: Path) -> None:
 
 
 @pytest.mark.anyio
-async def test_e2e_pro_write_and_read_document(tmp_path: Path) -> None:
+async def prueba_e2e_pro_write_and_read_document(tmp_path: Path) -> None:
     archivo_nuevo = tmp_path / "apa_generado.docx"
     contenido_md = "# Título Principal\n\n## Subtítulo Metodológico\n\nEste es un párrafo en formato APA 7."
     res_write = await escribir_documento(
@@ -203,21 +203,21 @@ async def test_e2e_pro_write_and_read_document(tmp_path: Path) -> None:
 # PRUEBAS E2E DE HERRAMIENTAS XLSX MCP
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_e2e_inspect_excel_sheets(xlsx_mcp: Path) -> None:
+def prueba_e2e_inspect_excel_sheets(xlsx_mcp: Path) -> None:
     res = inspeccionar_hojas_excel(str(xlsx_mcp))
     assert "error:" not in res.lower()
     assert "Datos" in res
     assert "total_hojas: 1" in res
 
 
-def test_e2e_inspect_excel_cells(xlsx_mcp: Path) -> None:
+def prueba_e2e_inspect_excel_cells(xlsx_mcp: Path) -> None:
     res = inspeccionar_celdas_excel(str(xlsx_mcp), nombre_hoja="Datos", rango_celdas="A1:B2")
     assert "error:" not in res.lower()
     assert "Clave" in res
     assert "100" in res
 
 
-def test_e2e_surgical_replace_excel_cell(xlsx_mcp: Path, tmp_path: Path) -> None:
+def prueba_e2e_surgical_replace_excel_cell(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_editado.xlsx"
     res = reemplazar_celda_excel(
         ruta_excel=str(xlsx_mcp),
@@ -231,7 +231,7 @@ def test_e2e_surgical_replace_excel_cell(xlsx_mcp: Path, tmp_path: Path) -> None
     assert salida.exists()
 
 
-def test_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None:
+def prueba_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_tabla.xlsx"
     res = inyectar_tabla_excel(
         ruta_excel=str(xlsx_mcp),
@@ -253,7 +253,7 @@ def test_e2e_surgical_inject_excel_table(xlsx_mcp: Path, tmp_path: Path) -> None
     assert salida.exists()
 
 
-def test_e2e_surgical_search_replace_excel(xlsx_mcp: Path, tmp_path: Path) -> None:
+def prueba_e2e_surgical_search_replace_excel(xlsx_mcp: Path, tmp_path: Path) -> None:
     salida = tmp_path / "libro_reemplazado.xlsx"
     res = buscar_reemplazar_excel(
         ruta_excel=str(xlsx_mcp),
@@ -272,7 +272,7 @@ def test_e2e_surgical_search_replace_excel(xlsx_mcp: Path, tmp_path: Path) -> No
     assert salida.exists()
 
 
-def test_e2e_surgical_inject_image(docx_mcp: Path, tmp_path: Path) -> None:
+def prueba_e2e_surgical_inject_image(docx_mcp: Path, tmp_path: Path) -> None:
     """Valida la herramienta MCP inyectar_imagen con cálculo automático de aspecto."""
     from PIL import Image as PILImage
     img_path = tmp_path / "foto.png"
@@ -292,7 +292,7 @@ def test_e2e_surgical_inject_image(docx_mcp: Path, tmp_path: Path) -> None:
     assert salida.stat().st_size > 0
 
 
-def test_solo_61_herramientas_en_espanol_sin_alias_ni_ingles(docx_mcp: Path) -> None:
+def prueba_solo_61_herramientas_en_espanol_sin_alias_ni_ingles(docx_mcp: Path) -> None:
     """Verifica que el servidor registre exactamente 61 herramientas en espanol sin alias ni parametros en ingles."""
     from lucero.servidor import inspeccionar_arbol_xml, mcp
 

@@ -38,7 +38,7 @@ from lucero.servidor import (
 from tests.prueba_motor_docx import _crear_docx_sintetico
 
 
-def test_serializar_respuesta_compacta_trunca_a_8000() -> None:
+def prueba_serializar_respuesta_compacta_trunca_a_8000() -> None:
     datos_grandes = {"texto": "A" * 12000}
     salida = serializar_respuesta_compacta(datos_grandes)
     assert len(salida) <= LIMITE_CARACTERES_RESPUESTA
@@ -48,13 +48,13 @@ def test_serializar_respuesta_compacta_trunca_a_8000() -> None:
     assert "nota_paginacion" in parsed
 
 
-def test_serializar_respuesta_compacta_sin_indentacion() -> None:
+def prueba_serializar_respuesta_compacta_sin_indentacion() -> None:
     salida = serializar_respuesta_compacta({"a": 1, "b": [2, 3]})
     assert "\n" not in salida
     assert salida == '{"a":1,"b":[2,3]}'
 
 
-def test_paginar_lista_y_errores() -> None:
+def prueba_paginar_lista_y_errores() -> None:
     res = paginar_lista([10, 20, 30, 40, 50], inicio=1, limite=2)
     assert res["elementos"] == [20, 30]
     assert res["hay_mas"] is True
@@ -66,7 +66,7 @@ def test_paginar_lista_y_errores() -> None:
         paginar_lista([1], inicio=0, limite=0)
 
 
-def test_extraer_rango_y_buscar_contexto() -> None:
+def prueba_extraer_rango_y_buscar_contexto() -> None:
     texto = "\n".join(f"Linea numero {i}" for i in range(1, 21))
     rango = extraer_rango_lineas(texto, linea_inicio=5, linea_fin=7)
     assert "5: Linea numero 5" in rango["contenido"]
@@ -81,13 +81,13 @@ def test_extraer_rango_y_buscar_contexto() -> None:
     assert "11: Linea numero 11" in frag
 
 
-def test_generar_diff_compacto() -> None:
+def prueba_generar_diff_compacto() -> None:
     diff = generar_diff_compacto("valor antiguo", "valor nuevo", etiqueta="doc.docx")
     assert "-valor antiguo" in diff
     assert "+valor nuevo" in diff
 
 
-def test_serializar_toon_ahorro_y_truncamiento() -> None:
+def prueba_serializar_toon_ahorro_y_truncamiento() -> None:
     filas = [
         {"index": i, "paraId": f"P{i:03d}", "style": "Normal", "text": f"Parrafo {i}"}
         for i in range(30)
@@ -104,7 +104,7 @@ def test_serializar_toon_ahorro_y_truncamiento() -> None:
     assert "truncado: true" in toon_trunc
 
 
-def test_outline_y_search_en_txt(tmp_path: Path) -> None:
+def prueba_outline_y_search_en_txt(tmp_path: Path) -> None:
     archivo = tmp_path / "notas.txt"
     archivo.write_text(
         "# Introduccion\nTexto inicial.\nDetalle extra.\n# Metodologia\nUso de agua pura.\nCierre.\n",
@@ -119,7 +119,7 @@ def test_outline_y_search_en_txt(tmp_path: Path) -> None:
     assert "5: Uso de agua pura." in res_search["coincidencias"][0]["fragmento"]
 
 
-def test_outline_y_search_en_docx(tmp_path: Path) -> None:
+def prueba_outline_y_search_en_docx(tmp_path: Path) -> None:
     docx_path = tmp_path / "prueba.docx"
     _crear_docx_sintetico(docx_path)
 
@@ -140,7 +140,7 @@ def test_outline_y_search_en_docx(tmp_path: Path) -> None:
     assert "+Etiqueta Editada:" in res_rep["diff"]
 
 
-def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
+def prueba_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[1])
     slide.shapes.title.text = "Titulo Diapositiva 1"
@@ -166,7 +166,7 @@ def test_outline_y_cirugia_en_pptx(tmp_path: Path) -> None:
     assert "+Contenido optimizado" in res_rep["diff"]
 
 
-def test_outline_en_xlsx(tmp_path: Path) -> None:
+def prueba_outline_en_xlsx(tmp_path: Path) -> None:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Resumen"
@@ -186,7 +186,7 @@ def test_outline_en_xlsx(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
+async def prueba_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
     txt_path = tmp_path / "largo.txt"
     txt_path.write_text("\n".join(f"Linea {i}" for i in range(1, 51)), encoding="utf-8")
 
@@ -204,7 +204,7 @@ async def test_pro_read_document_rangos_y_busqueda(tmp_path: Path) -> None:
     assert res_busq["data"]["total_coincidencias_mostradas"] == 1
 
 
-def test_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
+def prueba_edit_section_layout_y_batch_normalize_styles(tmp_path: Path) -> None:
     import zipfile
 
     from docx import Document as DocxDoc

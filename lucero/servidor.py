@@ -81,8 +81,8 @@ def inspeccionar_arbol_xml(
     registro.info("[HERRAMIENTA] inspect_xml_tree: %s (max=%d, offset=%d, filter=%s, light=%s)",
              ruta_docx, max_parrafos, desplazamiento, filtro_estilo, es_ligero)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        data = surgeon.inspeccionar_arbol(max_paragraphs=desplazamiento + max_parrafos)
+        motor = MotorDocx(ruta_docx)
+        data = motor.inspeccionar_arbol(max_paragraphs=desplazamiento + max_parrafos)
 
         if filtro_estilo:
             data = [p for p in data if p.get("style") == filtro_estilo]
@@ -100,7 +100,7 @@ def inspeccionar_arbol_xml(
                 for p in parrafos_salida
             ]
 
-        styles = surgeon.obtener_lista_estilos()
+        styles = motor.obtener_lista_estilos()
         result = {
             "file": Path(ruta_docx).name,
             "total_paragraphs_scanned": paginado["mostrados"],
@@ -136,11 +136,11 @@ def reemplazar_texto(
     registro.info("[HERRAMIENTA] surgical_replace: %r -> %r en %s",
              texto_objetivo, texto_reemplazo, ruta_docx)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        replace_result = surgeon.reemplazar_quirurgico(
-            target_text=texto_objetivo,
-            replacement_text=texto_reemplazo,
-            occurrence=ocurrencia,
+        motor = MotorDocx(ruta_docx)
+        replace_result = motor.reemplazar_quirurgico(
+            texto_objetivo=texto_objetivo,
+            texto_reemplazo=texto_reemplazo,
+            ocurrencia=ocurrencia,
         )
 
         if replace_result["occurrences_replaced"] == 0:
@@ -150,7 +150,7 @@ def reemplazar_texto(
                 "detail": replace_result,
             })
 
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         diff_compacto = generar_diff_compacto(
             texto_objetivo,
             texto_reemplazo,
@@ -170,7 +170,7 @@ def reemplazar_texto(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TOOL 3: inject_apa_structure
+# HERRAMIENTA 3: inyectar_estructura_apa
 # ─────────────────────────────────────────────────────────────────────────────
 
 @mcp.tool()
@@ -199,7 +199,7 @@ def inyectar_estructura_apa(
     Catálogo de templates disponibles (llama a list_apa_templates para ver descripciones):
     heading1, heading2, heading3, body_paragraph, figure_label, figure_note, reference
     """
-    registro.info("[HERRAMIENTA] inject_apa_structure: template=%s, anchor=%r, position=%s",
+    registro.info("[HERRAMIENTA] inyectar_estructura_apa: template=%s, anchor=%r, position=%s",
              tipo_plantilla, texto_ancla, posicion)
     try:
         from lxml import etree as _etree
@@ -231,17 +231,17 @@ def inyectar_estructura_apa(
                     "available": available,
                 }, ensure_ascii=False)
 
-        surgeon = MotorDocx(ruta_docx)
-        inject_result = surgeon.inject_apa_structure(
-            anchor_text=texto_ancla,
-            nodes=nodes,
-            position=posicion,
+        motor = MotorDocx(ruta_docx)
+        inject_result = motor.inyectar_estructura_apa(
+            texto_ancla=texto_ancla,
+            nodos=nodes,
+            posicion=posicion,
         )
 
         if not inject_result.get("success"):
             return serializar_respuesta_compacta(inject_result)
 
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
 
         return json.dumps({
             "success":  True,
@@ -251,7 +251,7 @@ def inyectar_estructura_apa(
         }, ensure_ascii=False, indent=2)
 
     except Exception as exc:
-        registro.error("[ERROR HERRAMIENTA] inject_apa_structure: %s", exc, exc_info=True)
+        registro.error("[ERROR HERRAMIENTA] inyectar_estructura_apa: %s", exc, exc_info=True)
         return serializar_respuesta_compacta({"error": str(exc)})
 
 
@@ -276,11 +276,11 @@ def confirmar_cambios(
     """
     registro.info("[HERRAMIENTA] commit_changes: %s → %s", ruta_docx, ruta_salida or "(in-place)")
     try:
-        surgeon = MotorDocx(ruta_docx)
+        motor = MotorDocx(ruta_docx)
         # Marcar dirty para forzar el commit aunque no haya cambios en memoria
         # (útil cuando el XML fue modificado externamente)
-        surgeon._dirty = True
-        result = surgeon.commit_changes(ruta_salida)
+        motor._dirty = True
+        result = motor.commit_changes(ruta_salida)
         return serializar_respuesta_compacta(result)
     except Exception as exc:
         registro.error("[ERROR HERRAMIENTA] commit_changes: %s", exc, exc_info=True)
@@ -307,8 +307,8 @@ def insertar_parrafo_clonado(
     """
     registro.info("[HERRAMIENTA] insertar_parrafo_clonado en %s (ancla=%r, pos=%s)", ruta_docx, texto_ancla, posicion)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        inject_res = surgeon.insertar_parrafo_clonado(
+        motor = MotorDocx(ruta_docx)
+        inject_res = motor.insertar_parrafo_clonado(
             texto_ancla=texto_ancla,
             segmentos=segmentos,
             posicion=posicion,
@@ -317,7 +317,7 @@ def insertar_parrafo_clonado(
         if not inject_res.get("success"):
             return serializar_respuesta_compacta(inject_res)
 
-        commit_res = surgeon.commit_changes(ruta_salida)
+        commit_res = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "inject": inject_res,
@@ -352,8 +352,8 @@ def reemplazar_texto_lote(
     registro.info("[HERRAMIENTA] lote_quirurgico en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado_lote = surgeon.aplicar_lote(operaciones)
+        motor = MotorDocx(ruta_docx)
+        resultado_lote = motor.aplicar_lote(operaciones)
         if not resultado_lote.get("exito"):
             return json.dumps({
                 "success": False,
@@ -369,7 +369,7 @@ def reemplazar_texto_lote(
                 "detail": resultado_lote,
             }, ensure_ascii=False, indent=2)
 
-        commit_res = surgeon.commit_changes(ruta_salida)
+        commit_res = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -406,8 +406,8 @@ def gestionar_bloques(
     registro.info("[HERRAMIENTA] gestionar_bloques en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.gestionar_bloques(operaciones)
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.gestionar_bloques(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -416,7 +416,7 @@ def gestionar_bloques(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -451,22 +451,22 @@ def insertar_tabla_apa(
     """
     registro.info("[HERRAMIENTA] insertar_tabla_apa en %s (%dx%d)", ruta_docx, len(filas) + 1, len(encabezados))
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.insertar_tabla_apa(
-            anchor_text=texto_ancla,
-            headers=encabezados,
-            rows=filas,
-            position=posicion,
-            caption=pie_figura,
-            note=nota,
-            font_size=tamano_fuente,
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.insertar_tabla_apa(
+            texto_ancla=texto_ancla,
+            encabezados=encabezados,
+            filas=filas,
+            posicion=posicion,
+            pie_figura=pie_figura,
+            nota=nota,
+            tamano_fuente=tamano_fuente,
         )
         if not resultado.get("success"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
             resultado["simulacion"] = True
             return json.dumps(resultado, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -517,8 +517,8 @@ def gestionar_tablas(
     registro.info("[HERRAMIENTA] gestionar_tablas en %s (%d operaciones, simulacion=%s)",
              ruta_docx, len(operaciones), simulacion)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.gestionar_tablas(operaciones)
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.gestionar_tablas(operaciones)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion or resultado.get("operaciones_aplicadas", 0) == 0:
@@ -527,7 +527,7 @@ def gestionar_tablas(
                 "simulacion": simulacion,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -559,8 +559,8 @@ def insertar_bloques(
     """
     registro.info("[HERRAMIENTA] insertar_bloques en %s (%d bloques)", ruta_docx, len(bloques))
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.insertar_bloques(texto_ancla, bloques, posicion)
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.insertar_bloques(texto_ancla, bloques, posicion)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -569,7 +569,7 @@ def insertar_bloques(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -602,8 +602,8 @@ def editar_titulos(
     """
     registro.info("[HERRAMIENTA] editar_titulos en %s (%d cambios)", ruta_docx, len(cambios))
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.editar_titulos(cambios)
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.editar_titulos(cambios)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -612,7 +612,7 @@ def editar_titulos(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -644,8 +644,8 @@ def reconstruir_indice(
     """
     registro.info("[HERRAMIENTA] reconstruir_indice en %s (niveles=%d)", ruta_docx, nivel_maximo)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        resultado = surgeon.reconstruir_indice(max_level=nivel_maximo, title=titulo)
+        motor = MotorDocx(ruta_docx)
+        resultado = motor.reconstruir_indice(max_level=nivel_maximo, title=titulo)
         if not resultado.get("exito"):
             return serializar_respuesta_compacta(resultado)
         if simulacion:
@@ -654,7 +654,7 @@ def reconstruir_indice(
                 "simulacion": True,
                 "detail": resultado,
             }, ensure_ascii=False, indent=2)
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "simulacion": False,
@@ -691,8 +691,8 @@ def ensamblar_documento_maestro(
     """
     registro.info("[HERRAMIENTA] ensamblar_documento_maestro en %s", docx_plantilla)
     try:
-        surgeon = MotorDocx(docx_plantilla)
-        res_ensamblado = surgeon.ensamblar_plantilla_maestra(
+        motor = MotorDocx(docx_plantilla)
+        res_ensamblado = motor.ensamblar_plantilla_maestra(
             ruta_hoja_presentacion=docx_hoja_presentacion,
             ruta_contenido_cuerpo=docx_contenido_cuerpo,
             limite_portada_parrafos=limite_portada_parrafos,
@@ -704,7 +704,7 @@ def ensamblar_documento_maestro(
         if not res_ensamblado.get("success"):
             return serializar_respuesta_compacta(res_ensamblado)
 
-        commit_res = surgeon.commit_changes(ruta_salida)
+        commit_res = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "ensamblado": res_ensamblado,
@@ -730,8 +730,8 @@ def exportar_a_markdown(
     """
     registro.info("[HERRAMIENTA] exportar_a_markdown en %s -> %s", ruta_docx, ruta_salida)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        res = surgeon.exportar_a_markdown(ruta_salida)
+        motor = MotorDocx(ruta_docx)
+        res = motor.exportar_a_markdown(ruta_salida)
         return serializar_respuesta_compacta(res)
     except Exception as exc:
         registro.error("[ERROR HERRAMIENTA] exportar_a_markdown: %s", exc, exc_info=True)
@@ -746,7 +746,7 @@ def exportar_a_markdown(
 def listar_plantillas_apa() -> str:
     """
     Devuelve el catálogo completo de plantillas APA 7ª disponibles
-    para inject_apa_structure, con su descripción y parámetros especiales.
+    para inyectar_estructura_apa, con su descripción y parámetros especiales.
     """
     catalog_out = {
         k: {
@@ -787,8 +787,8 @@ def ejecutar_xpath(
     """
     registro.info("[HERRAMIENTA] run_xpath: %s", expresion_xpath)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        nodes = surgeon.buscar_por_xpath(expresion_xpath)
+        motor = MotorDocx(ruta_docx)
+        nodes = motor.buscar_por_xpath(expresion_xpath)
 
         results = []
         for node in nodes[:50]:   # limitar salida a 50 nodos
@@ -840,8 +840,8 @@ def editar_estilo(
     """
     registro.info("[HERRAMIENTA] surgical_style_edit: %s", expresion_xpath)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        style_result = surgeon.editar_estilo_quirurgico(expresion_xpath, propiedades)
+        motor = MotorDocx(ruta_docx)
+        style_result = motor.editar_estilo_quirurgico(expresion_xpath, propiedades)
 
         if not style_result.get("success", False) or style_result.get("nodes_modified", 0) == 0:
             return json.dumps({
@@ -850,7 +850,7 @@ def editar_estilo(
                 "detail": style_result,
             }, ensure_ascii=False, indent=2)
 
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
 
         return json.dumps({
             "success": True,
@@ -873,14 +873,14 @@ def editar_diseno_seccion(
     """Ajusta margenes, tamano de hoja y numeracion APA en secciones (//w:sectPr) y encabezados."""
     registro.info("[HERRAMIENTA] edit_section_layout: %s", ruta_archivo)
     try:
-        surgeon = MotorDocx(ruta_archivo)
-        res = surgeon.editar_diseno_seccion(
+        motor = MotorDocx(ruta_archivo)
+        res = motor.editar_diseno_seccion(
             margins_twips=margenes_twips,
             page_size_twips=tamano_pagina_twips,
             enforce_apa_page_number=es_numeracion_apa,
         )
         if res["secciones_modificadas"] > 0 or res["encabezados_modificados"] > 0:
-            surgeon.commit_changes()
+            motor.commit_changes()
         return (
             f"OK: {res['secciones_modificadas']} secciones y "
             f"{res['encabezados_modificados']} encabezados actualizados"
@@ -904,8 +904,8 @@ def normalizar_estilos_lote(
     """Normaliza estilos globales en styles.xml y/o nodos XPath en document.xml en una llamada."""
     registro.info("[HERRAMIENTA] batch_normalize_styles: %s", ruta_archivo)
     try:
-        surgeon = MotorDocx(ruta_archivo)
-        res = surgeon.normalizar_estilos_lote(
+        motor = MotorDocx(ruta_archivo)
+        res = motor.normalizar_estilos_lote(
             target_xpath=xpath_objetivo,
             update_doc_defaults=es_actualizar_predeterminados,
             set_font=nombre_fuente,
@@ -915,7 +915,7 @@ def normalizar_estilos_lote(
             set_space_after=espacio_posterior,
         )
         if res["nodos_actualizados"] > 0:
-            surgeon.commit_changes()
+            motor.commit_changes()
         return f"OK: {res['nodos_actualizados']} nodos actualizados"
     except Exception as exc:
         registro.error("[ERROR HERRAMIENTA] batch_normalize_styles: %s", exc, exc_info=True)
@@ -936,8 +936,8 @@ def inspeccionar_imagenes(
     """
     registro.info("[HERRAMIENTA] inspect_images")
     try:
-        surgeon = MotorDocx(ruta_docx)
-        images = surgeon.inspeccionar_imagenes()
+        motor = MotorDocx(ruta_docx)
+        images = motor.inspeccionar_imagenes()
         return json.dumps({
             "success": True,
             "total_images": len(images),
@@ -962,13 +962,13 @@ def reemplazar_imagen(
     """Reemplaza físicamente una imagen dentro del paquete DOCX."""
     registro.info("[HERRAMIENTA] surgical_replace_image: %s / %s con %s", id_relacion, destino_zip, ruta_imagen_nueva)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        replace_result = surgeon.reemplazar_imagen_quirurgica(id_relacion, ruta_imagen_nueva, zip_target=destino_zip)
+        motor = MotorDocx(ruta_docx)
+        replace_result = motor.reemplazar_imagen_quirurgica(id_relacion, ruta_imagen_nueva, zip_target=destino_zip)
         
         if not replace_result.get("success", False):
             return serializar_respuesta_compacta(replace_result)
             
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "replace": replace_result,
@@ -992,13 +992,13 @@ def inyectar_imagen(
     """Inyecta una imagen completamente nueva en el párrafo especificado."""
     registro.info("[HERRAMIENTA] surgical_inject_image: %s en %s", ruta_imagen_nueva, expresion_xpath)
     try:
-        surgeon = MotorDocx(ruta_docx)
-        inject_result = surgeon.inyectar_imagen_quirurgica(expresion_xpath, ruta_imagen_nueva)
+        motor = MotorDocx(ruta_docx)
+        inject_result = motor.inyectar_imagen_quirurgica(expresion_xpath, ruta_imagen_nueva)
         
         if not inject_result.get("success", False):
             return serializar_respuesta_compacta(inject_result)
             
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": True,
             "inject": inject_result,
@@ -1046,8 +1046,8 @@ def inyectar_tabla_contenido(
 
         from lxml import etree as _etree
 
-        surgeon = MotorDocx(ruta_docx)
-        body = surgeon.tree.find(qn("w", "body"))
+        motor = MotorDocx(ruta_docx)
+        body = motor.tree.find(qn("w", "body"))
         if body is None:
             return json.dumps({"error": "No se encontró <w:body>"}, ensure_ascii=False)
 
@@ -1142,10 +1142,10 @@ def inyectar_tabla_contenido(
                 body.insert(anchor_idx + offset, deepcopy(node))
 
         # 4. Marcar updateFields en settings.xml para auto-actualizar la TOC
-        surgeon._dirty = True
+        motor._dirty = True
 
         # 5. Commit
-        commit_result = surgeon.commit_changes(ruta_salida)
+        commit_result = motor.commit_changes(ruta_salida)
 
         return json.dumps({
             "success": True,
@@ -1987,9 +1987,9 @@ def normalizar_evidencia_academica(
             estructurar_portada_institucional,
             limpiar_cuerpo_y_titulos_apa,
         )
-        surgeon = MotorDocx(ruta_docx)
+        motor = MotorDocx(ruta_docx)
         exito_portada = estructurar_portada_institucional(
-            motor=surgeon,
+            motor=motor,
             materia=materia,
             evidencia=evidencia,
             alumnos=alumnos,
@@ -2000,12 +2000,12 @@ def normalizar_evidencia_academica(
         )
         entradas_tuplas = [(item[0], int(item[1]), int(item[2])) for item in entradas_indice]
         exito_indice = estructurar_indice_general(
-            motor=surgeon,
+            motor=motor,
             entradas=entradas_tuplas,
             ancla_fin_indice=ancla_fin_indice,
         )
-        res_limpieza = limpiar_cuerpo_y_titulos_apa(surgeon)
-        commit_res = surgeon.commit_changes(ruta_salida)
+        res_limpieza = limpiar_cuerpo_y_titulos_apa(motor)
+        commit_res = motor.commit_changes(ruta_salida)
         return json.dumps({
             "success": exito_portada and exito_indice,
             "portada_normalizada": exito_portada,

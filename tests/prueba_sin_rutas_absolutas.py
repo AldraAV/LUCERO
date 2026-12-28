@@ -82,7 +82,7 @@ def _listar_archivos_rastreados() -> list[Path]:
     ]
 
 
-def test_sin_rutas_absolutas_en_archivos_rastreados() -> None:
+def prueba_sin_rutas_absolutas_en_archivos_rastreados() -> None:
     """Falla si algun archivo rastreado contiene rutas locales de PC o links file:///."""
     hallazgos: list[str] = []
 
@@ -105,7 +105,7 @@ def test_sin_rutas_absolutas_en_archivos_rastreados() -> None:
     )
 
 
-def test_sin_emojis_en_codigo_python() -> None:
+def prueba_sin_emojis_en_codigo_python() -> None:
     """Garantiza ausencia de emojis en archivos .py rastreados (compatibilidad Windows)."""
     hallazgos: list[str] = []
 
@@ -127,7 +127,7 @@ def test_sin_emojis_en_codigo_python() -> None:
     )
 
 
-def test_importar_servidor_mcp_no_contamina_stdout() -> None:
+def prueba_importar_servidor_mcp_no_contamina_stdout() -> None:
     """
     El protocolo MCP usa stdout exclusivamente para JSON-RPC.
     Importar el modulo del servidor no debe emitir ni un solo byte a stdout.
@@ -159,7 +159,7 @@ def test_importar_servidor_mcp_no_contamina_stdout() -> None:
     )
 
 
-def test_esquemas_herramientas_sincronizados() -> None:
+def prueba_esquemas_herramientas_sincronizados() -> None:
     """Valida que docs/herramientas/ coincida con las herramientas registradas en el servidor."""
     script = RAIZ_REPO / "scripts" / "exportar_herramientas.py"
     if not script.exists():
